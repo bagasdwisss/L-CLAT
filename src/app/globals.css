@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+@theme {
+  --color-canvas: #F5F4F2;
+  --color-surface: #FFFFFF;
+  --color-taupe: #C8BEB5;
+  --color-border-subtle: #E5E2DC;
+  --color-ink-primary: #141414;
+  --color-ink-secondary: #6E6A66;
+  --color-accent-gold: #C59B43;
+  --color-accent-gold-soft: #F7F1E3;
+  --color-status-benefit: #2E6F40;
+  --color-status-benefit-bg: #EDF5EF;
+  --color-status-warning: #B45309;
+  --color-status-warning-bg: #FEF3C7;
+  --color-status-danger: #991B1B;
+  --color-status-danger-bg: #FEE2E2;
+
+  --font-serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+
+  --shadow-floating: 0 8px 24px rgba(20, 20, 20, 0.06);
+  --shadow-elevated: 0 18px 44px rgba(20, 20, 20, 0.09);
+}
+
+:root {
+  --bg-canvas: #F5F4F2;
+  --bg-surface: #FFFFFF;
+  --bg-taupe: #C8BEB5;
+  --ink-primary: #141414;
+  --ink-secondary: #6E6A66;
+  --accent-gold: #C59B43;
+  --glass-bg: rgba(255, 255, 255, 0.28);
+}
+
+html {
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background-color: #F5F4F2;
+  color: #141414;
+  font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
+}
+
+.glass-surface {
+  background: rgba(255, 255, 255, 0.28);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.36);
+}
+
+.glass-header {
+  background: rgba(245, 244, 242, 0.82);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid rgba(229, 226, 220, 0.75);
+}
+
+.glass-dark {
+  background: rgba(20, 20, 20, 0.48);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+/* Hide scrollbars cleanly on horizontal pill rails */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
