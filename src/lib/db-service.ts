@@ -411,12 +411,164 @@ function getMem(): MemoryState {
   return globalStore.leclatMemoryDb;
 }
 
-// Auto-bootstrap Neon.tech database if connected for the first time with 0 brands
+// Auto-create schema (idempotent DDL) & auto-seed on a brand-new Neon.tech PostgreSQL database
+async function ensureNeonSchemaAndSeed(prisma: NonNullable<ReturnType<typeof getPrisma>>) {
+  const ddlStatements = [
+    `DO $$ BEGIN CREATE TYPE "Role" AS ENUM ('ADMIN', 'BUYER'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;`,
+    `DO $$ BEGIN CREATE TYPE "DiscountType" AS ENUM ('PERCENTAGE', 'FIXED'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;`,
+    `DO $$ BEGIN CREATE TYPE "PaymentStatus" AS ENUM ('PENDING', 'PAID'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;`,
+    `DO $$ BEGIN CREATE TYPE "OrderStatus" AS ENUM ('PACKING', 'PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'DELIVERED'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;`,
+    `CREATE TABLE IF NOT EXISTS "users" (
+      "id" TEXT PRIMARY KEY,
+      "name" TEXT NOT NULL,
+      "email" TEXT NOT NULL UNIQUE,
+      "password_hash" TEXT NOT NULL,
+      "role" "Role" NOT NULL DEFAULT 'BUYER',
+      "phone" TEXT,
+      "avatar_url" TEXT,
+      "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );`,
+    `CREATE TABLE IF NOT EXISTS "addresses" (
+      "id" TEXT PRIMARY KEY,
+      "user_id" TEXT NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+      "label" TEXT NOT NULL,
+      "recipient_name" TEXT NOT NULL,
+      "phone" TEXT NOT NULL,
+      "full_address" TEXT NOT NULL,
+      "city" TEXT NOT NULL,
+      "postal_code" TEXT NOT NULL,
+      "latitude" DOUBLE PRECISION NOT NULL,
+      "longitude" DOUBLE PRECISION NOT NULL,
+      "is_default" BOOLEAN NOT NULL DEFAULT false
+    );`,
+    `CREATE TABLE IF NOT EXISTS "brands" (
+      "id" TEXT PRIMARY KEY,
+      "name" TEXT NOT NULL,
+      "slug" TEXT NOT NULL UNIQUE,
+      "country" TEXT NOT NULL,
+      "description" TEXT NOT NULL,
+      "logo_url" TEXT
+    );`,
+    `CREATE TABLE IF NOT EXISTS "products" (
+      "id" TEXT PRIMARY KEY,
+      "brand_id" TEXT NOT NULL REFERENCES "brands"("id") ON DELETE CASCADE,
+      "name" TEXT NOT NULL,
+      "slug" TEXT NOT NULL UNIQUE,
+      "category" TEXT NOT NULL,
+      "description" TEXT NOT NULL,
+      "hero_ingredient" TEXT NOT NULL,
+      "how_to_use" TEXT NOT NULL DEFAULT '',
+      "bpom_number" TEXT NOT NULL,
+      "rating_avg" DOUBLE PRECISION NOT NULL DEFAULT 4.9,
+      "review_count" INTEGER NOT NULL DEFAULT 12,
+      "is_featured" BOOLEAN NOT NULL DEFAULT false,
+      "is_active" BOOLEAN NOT NULL DEFAULT true,
+      "images_json" TEXT NOT NULL,
+      "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );`,
+    `CREATE TABLE IF NOT EXISTS "product_variants" (
+      "id" TEXT PRIMARY KEY,
+      "product_id" TEXT NOT NULL REFERENCES "products"("id") ON DELETE CASCADE,
+      "size_label" TEXT NOT NULL,
+      "sku" TEXT NOT NULL UNIQUE,
+      "price_idr" INTEGER NOT NULL,
+      "stock" INTEGER NOT NULL DEFAULT 18,
+      "weight_gram" INTEGER NOT NULL DEFAULT 250
+    );`,
+    `CREATE TABLE IF NOT EXISTS "cart_items" (
+      "id" TEXT PRIMARY KEY,
+      "user_id" TEXT NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+      "variant_id" TEXT NOT NULL REFERENCES "product_variants"("id") ON DELETE CASCADE,
+      "quantity" INTEGER NOT NULL DEFAULT 1,
+      "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE("user_id", "variant_id")
+    );`,
+    `CREATE TABLE IF NOT EXISTS "wishlists" (
+      "id" TEXT PRIMARY KEY,
+      "user_id" TEXT NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+      "product_id" TEXT NOT NULL REFERENCES "products"("id") ON DELETE CASCADE,
+      "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE("user_id", "product_id")
+    );`,
+    `CREATE TABLE IF NOT EXISTS "vouchers" (
+      "id" TEXT PRIMARY KEY,
+      "code" TEXT NOT NULL UNIQUE,
+      "discount_type" "DiscountType" NOT NULL,
+      "discount_value" INTEGER NOT NULL,
+      "min_purchase" INTEGER NOT NULL DEFAULT 0,
+      "max_discount" INTEGER,
+      "is_active" BOOLEAN NOT NULL DEFAULT true,
+      "expires_at" TIMESTAMP(3) NOT NULL
+    );`,
+    `CREATE TABLE IF NOT EXISTS "orders" (
+      "id" TEXT PRIMARY KEY,
+      "order_number" TEXT NOT NULL UNIQUE,
+      "user_id" TEXT NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+      "address_snapshot_json" TEXT NOT NULL,
+      "courier_name" TEXT NOT NULL DEFAULT 'L''ÉCLAT White-Glove Courier',
+      "subtotal" INTEGER NOT NULL,
+      "shipping_cost" INTEGER NOT NULL,
+      "insurance_cost" INTEGER NOT NULL,
+      "discount_amount" INTEGER NOT NULL DEFAULT 0,
+      "voucher_code" TEXT,
+      "total_amount" INTEGER NOT NULL,
+      "payment_method" TEXT NOT NULL,
+      "payment_status" "PaymentStatus" NOT NULL DEFAULT 'PENDING',
+      "order_status" "OrderStatus" NOT NULL DEFAULT 'PACKING',
+      "gift_wrap" BOOLEAN NOT NULL DEFAULT true,
+      "gift_note" TEXT,
+      "selected_samples_json" TEXT NOT NULL DEFAULT '[]',
+      "tracking_number" TEXT NOT NULL,
+      "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );`,
+    `CREATE TABLE IF NOT EXISTS "order_items" (
+      "id" TEXT PRIMARY KEY,
+      "order_id" TEXT NOT NULL REFERENCES "orders"("id") ON DELETE CASCADE,
+      "variant_id" TEXT REFERENCES "product_variants"("id") ON DELETE SET NULL,
+      "product_id" TEXT NOT NULL DEFAULT '',
+      "product_slug" TEXT NOT NULL DEFAULT '',
+      "brand_name" TEXT NOT NULL DEFAULT '',
+      "product_name" TEXT NOT NULL,
+      "size_label" TEXT NOT NULL,
+      "price_at_purchase" INTEGER NOT NULL,
+      "quantity" INTEGER NOT NULL,
+      "image_url" TEXT NOT NULL DEFAULT ''
+    );`,
+    `CREATE TABLE IF NOT EXISTS "order_tracking_logs" (
+      "id" TEXT PRIMARY KEY,
+      "order_id" TEXT NOT NULL REFERENCES "orders"("id") ON DELETE CASCADE,
+      "status_code" TEXT NOT NULL,
+      "title" TEXT NOT NULL,
+      "message" TEXT NOT NULL,
+      "location_name" TEXT NOT NULL,
+      "latitude" DOUBLE PRECISION NOT NULL,
+      "longitude" DOUBLE PRECISION NOT NULL,
+      "timestamp" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );`,
+    `CREATE TABLE IF NOT EXISTS "reviews" (
+      "id" TEXT PRIMARY KEY,
+      "user_id" TEXT NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+      "user_name" TEXT NOT NULL DEFAULT '',
+      "product_id" TEXT NOT NULL REFERENCES "products"("id") ON DELETE CASCADE,
+      "order_id" TEXT REFERENCES "orders"("id") ON DELETE SET NULL,
+      "rating" INTEGER NOT NULL,
+      "comment" TEXT NOT NULL,
+      "is_verified_purchase" BOOLEAN NOT NULL DEFAULT true,
+      "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );`,
+  ];
+
+  for (const sql of ddlStatements) {
+    await prisma.$executeRawUnsafe(sql);
+  }
+}
+
 async function ensureNeonBootstrapped() {
   const prisma = getPrisma();
   if (!prisma || globalStore.neonBootstrapped) return prisma;
 
   try {
+    await ensureNeonSchemaAndSeed(prisma);
     const brandCount = await prisma.brand.count();
     if (brandCount === 0) {
       const mem = createInitialMemoryState();
@@ -435,8 +587,10 @@ async function ensureNeonBootstrapped() {
         });
       }
       for (const a of mem.addresses) {
-        await prisma.address.create({
-          data: {
+        await prisma.address.upsert({
+          where: { id: a.id },
+          update: {},
+          create: {
             id: a.id,
             userId: a.userId,
             label: a.label,
@@ -452,8 +606,10 @@ async function ensureNeonBootstrapped() {
         });
       }
       for (const b of mem.brands) {
-        await prisma.brand.create({
-          data: {
+        await prisma.brand.upsert({
+          where: { slug: b.slug },
+          update: {},
+          create: {
             id: b.id,
             name: b.name,
             slug: b.slug,
@@ -463,8 +619,10 @@ async function ensureNeonBootstrapped() {
         });
       }
       for (const p of mem.products) {
-        await prisma.product.create({
-          data: {
+        await prisma.product.upsert({
+          where: { slug: p.slug },
+          update: {},
+          create: {
             id: p.id,
             brandId: p.brandId,
             name: p.name,
@@ -493,8 +651,10 @@ async function ensureNeonBootstrapped() {
         });
       }
       for (const v of mem.vouchers) {
-        await prisma.voucher.create({
-          data: {
+        await prisma.voucher.upsert({
+          where: { code: v.code },
+          update: {},
+          create: {
             id: v.id,
             code: v.code,
             discountType: v.discountType,
@@ -506,13 +666,111 @@ async function ensureNeonBootstrapped() {
           },
         });
       }
+      for (const ord of mem.orders) {
+        await prisma.order.upsert({
+          where: { orderNumber: ord.orderNumber },
+          update: {},
+          create: {
+            id: ord.id,
+            orderNumber: ord.orderNumber,
+            userId: ord.userId,
+            addressSnapshotJson: JSON.stringify(ord.address),
+            courierName: ord.courierName,
+            subtotal: ord.subtotal,
+            shippingCost: ord.shippingCost,
+            insuranceCost: ord.insuranceCost,
+            discountAmount: ord.discountAmount,
+            voucherCode: ord.voucherCode ?? null,
+            totalAmount: ord.totalAmount,
+            paymentMethod: ord.paymentMethod,
+            paymentStatus: ord.paymentStatus,
+            orderStatus: ord.orderStatus,
+            giftWrap: ord.giftWrap,
+            giftNote: ord.giftNote ?? null,
+            selectedSamplesJson: JSON.stringify(ord.selectedSamples),
+            trackingNumber: ord.trackingNumber,
+            createdAt: new Date(ord.createdAt),
+            items: {
+              create: ord.items.map((it) => ({
+                id: it.id,
+                variantId: it.variantId ?? null,
+                productId: it.productId,
+                productSlug: it.productSlug,
+                brandName: it.brandName,
+                productName: it.productName,
+                sizeLabel: it.sizeLabel,
+                priceAtPurchase: it.priceAtPurchase,
+                quantity: it.quantity,
+                imageUrl: it.imageUrl,
+              })),
+            },
+            trackingLogs: {
+              create: ord.trackingLogs.map((tl) => ({
+                id: tl.id,
+                statusCode: tl.statusCode,
+                title: tl.title,
+                message: tl.message,
+                locationName: tl.locationName,
+                latitude: tl.latitude,
+                longitude: tl.longitude,
+                timestamp: new Date(tl.timestamp),
+              })),
+            },
+          },
+        });
+      }
+      for (const rev of mem.reviews) {
+        await prisma.review.upsert({
+          where: { id: rev.id },
+          update: {},
+          create: {
+            id: rev.id,
+            userId: rev.userId,
+            userName: rev.userName,
+            productId: rev.productId,
+            orderId: rev.orderId ?? null,
+            rating: rev.rating,
+            comment: rev.comment,
+            isVerifiedPurchase: rev.isVerifiedPurchase,
+          },
+        });
+      }
     }
     globalStore.neonBootstrapped = true;
     return prisma;
-  } catch {
-    // Fallback cleanly to memory store if DATABASE_URL cannot be reached
+  } catch (err) {
+    console.error('[Neon Bootstrap Fallback]', err);
     return null;
   }
+}
+
+export async function getStorefrontMetrics(): Promise<{
+  totalBrands: number;
+  totalProducts: number;
+  totalSkus: number;
+  categories: { name: string; count: number }[];
+  databaseMode: 'neon-postgresql' | 'dynamic-memory-store';
+}> {
+  const prisma = await ensureNeonBootstrapped();
+  const [brands, catalog] = await Promise.all([
+    listBrands(),
+    queryCatalogProducts({ pageSize: 500 }),
+  ]);
+
+  const catMap = new Map<string, number>();
+  let totalSkus = 0;
+  for (const p of catalog.products) {
+    totalSkus += p.variants.length;
+    catMap.set(p.category, (catMap.get(p.category) ?? 0) + 1);
+  }
+
+  return {
+    totalBrands: brands.length,
+    totalProducts: catalog.total,
+    totalSkus,
+    categories: Array.from(catMap.entries()).map(([name, count]) => ({ name, count })),
+    databaseMode: prisma ? 'neon-postgresql' : 'dynamic-memory-store',
+  };
 }
 
 // Helper to map Prisma Product -> ProductDTO
@@ -1973,23 +2231,36 @@ export async function getAdminAnalytics(): Promise<AdminAnalyticsDTO> {
   }
   lowStockVariants.sort((a, b) => a.stock - b.stock);
 
-  // 7-day revenue chart data (blending baseline luxury atelier trajectory + real paid orders)
-  const days = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
-  const baseRev = [18400000, 24900000, 21500000, 32800000, 41200000, 53600000, 28500000];
-  const baseOrd = [2, 3, 2, 4, 5, 6, 3];
-  const revenueTrend = days.map((d, idx) => ({
-    date: d,
-    revenue: idx === days.length - 1 ? baseRev[idx] + totalRevenue : baseRev[idx],
-    orders: idx === days.length - 1 ? baseOrd[idx] + paidOrders.length : baseOrd[idx],
-  }));
+  // 7-day 100% real database revenue & order aggregation
+  const revenueTrend: { date: string; revenue: number; orders: number }[] = [];
+  for (let offset = 6; offset >= 0; offset--) {
+    const d = new Date(Date.now() - offset * 86400 * 1000);
+    const dayKey = d.toISOString().slice(0, 10);
+    const dayLabel = d.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric' });
+    const dayOrders = paidOrders.filter((o) => o.createdAt.slice(0, 10) === dayKey);
+    revenueTrend.push({
+      date: dayLabel,
+      revenue: dayOrders.reduce((sum, o) => sum + o.totalAmount, 0),
+      orders: dayOrders.length,
+    });
+  }
 
-  // Category distribution
+  // Category distribution directly computed from active database products & orders
   const catMap = new Map<string, { count: number; revenue: number }>();
   for (const p of activeProducts) {
     const prev = catMap.get(p.category) ?? { count: 0, revenue: 0 };
     prev.count += 1;
-    prev.revenue += p.minPriceIdr * 2;
     catMap.set(p.category, prev);
+  }
+  for (const o of paidOrders) {
+    for (const item of o.items) {
+      const prod = catalog.products.find((p) => p.id === item.productId);
+      if (prod) {
+        const prev = catMap.get(prod.category) ?? { count: 0, revenue: 0 };
+        prev.revenue += item.priceAtPurchase * item.quantity;
+        catMap.set(prod.category, prev);
+      }
+    }
   }
   const categoryDistribution = Array.from(catMap.entries()).map(([category, val]) => ({
     category,
@@ -1997,7 +2268,7 @@ export async function getAdminAnalytics(): Promise<AdminAnalyticsDTO> {
     revenue: val.revenue,
   }));
 
-  // Top 5 selling products
+  // Top 5 selling products purely from real database orders
   const salesMap = new Map<
     string,
     { productId: string; productName: string; brandName: string; unitsSold: number; revenue: number }
@@ -2014,18 +2285,6 @@ export async function getAdminAnalytics(): Promise<AdminAnalyticsDTO> {
       prev.unitsSold += item.quantity;
       prev.revenue += item.priceAtPurchase * item.quantity;
       salesMap.set(item.productId, prev);
-    }
-  }
-  // Fill up to 5 top products using featured icons if fewer than 5 orders placed so far
-  for (const fp of activeProducts.filter((p) => p.isFeatured).slice(0, 5)) {
-    if (!salesMap.has(fp.id) && salesMap.size < 5) {
-      salesMap.set(fp.id, {
-        productId: fp.id,
-        productName: fp.name,
-        brandName: fp.brandName,
-        unitsSold: 4,
-        revenue: fp.minPriceIdr * 4,
-      });
     }
   }
   const topProducts = Array.from(salesMap.values())

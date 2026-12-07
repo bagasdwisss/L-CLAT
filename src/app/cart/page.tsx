@@ -13,6 +13,7 @@ export default function CartPage() {
   const { cartItems, updateCartQty, formatPrice, showToast } = useEcommerce();
 
   const [voucherInput, setVoucherInput] = useState('');
+  const [availableVouchers, setAvailableVouchers] = useState<{ code: string }[]>([]);
   const [appliedVoucher, setAppliedVoucher] = useState<{
     code: string;
     discountAmount: number;
@@ -29,6 +30,13 @@ export default function CartPage() {
   const subtotal = cartItems.reduce((s, item) => s + item.priceIdr * item.quantity, 0);
 
   useEffect(() => {
+    fetch('/api/vouchers', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d: { vouchers?: { code: string; isActive: boolean }[] }) => {
+        setAvailableVouchers((d.vouchers ?? []).filter((v) => v.isActive));
+      })
+      .catch(() => {});
+
     try {
       const savedPrefs = sessionStorage.getItem('leclat_checkout_prefs');
       if (savedPrefs) {
@@ -316,18 +324,20 @@ export default function CartPage() {
                 </button>
               </div>
 
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {['LECLAT10', 'WELCOME500K', 'SCBDVIP'].map((code) => (
-                  <button
-                    key={code}
-                    type="button"
-                    onClick={() => handleApplyVoucher(code)}
-                    className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold text-[#C5A059] border border-[#C5A059]/50 hover:bg-[#F7F1E3]"
-                  >
-                    {code}
-                  </button>
-                ))}
-              </div>
+              {availableVouchers.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {availableVouchers.map((v) => (
+                    <button
+                      key={v.code}
+                      type="button"
+                      onClick={() => handleApplyVoucher(v.code)}
+                      className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold text-[#C5A059] border border-[#C5A059]/50 hover:bg-[#F7F1E3]"
+                    >
+                      {v.code}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {voucherError && (
                 <p className="text-[11px] font-medium text-[#8E2323]">{voucherError}</p>

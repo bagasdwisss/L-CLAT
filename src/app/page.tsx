@@ -4,20 +4,15 @@ import { ArrowRight } from 'lucide-react';
 import { BrandIcon, BrandLogo } from '@/components/ui/BrandAssets';
 import { ProductCard } from '@/components/storefront/ProductCard';
 import { RecentlyViewedRail } from '@/components/storefront/RecentlyViewedRail';
-import { getFeaturedProducts, listBrands, listVouchers } from '@/lib/db-service';
+import {
+  getFeaturedProducts,
+  getStorefrontMetrics,
+  listBrands,
+  listVouchers,
+} from '@/lib/db-service';
 import { SCBD_ATELIER_HQ } from '@/data/seed-data';
 
 export const dynamic = 'force-dynamic';
-
-const CATEGORIES = [
-  { name: 'Cream', desc: 'Krim Sculpting & Pemulih Barrier' },
-  { name: 'Serum', desc: 'Konsentrat Seluler Intensif' },
-  { name: 'Essence', desc: 'Bio-Fermentasi Kejernihan Kulit' },
-  { name: 'Eye Care', desc: 'Arsitektur Kontur Orbital Mata' },
-  { name: 'Lotion', desc: 'Emulsi & Toner Hidrasi Berlapis' },
-  { name: 'Mask', desc: 'Ritual Peremajaan Malam & Instan' },
-  { name: 'Cleanser', desc: 'Pemurnian Botani Lembut' },
-];
 
 export default async function HomePage({
   searchParams,
@@ -25,25 +20,27 @@ export default async function HomePage({
   searchParams: Promise<{ forbidden?: string }>;
 }) {
   const sp = await searchParams;
-  const [featured, brands, vouchers] = await Promise.all([
+  const [featured, brands, vouchers, metrics] = await Promise.all([
     getFeaturedProducts(8),
     listBrands(),
     listVouchers(),
+    getStorefrontMetrics(),
   ]);
+
+  const activeVouchers = vouchers.filter((v) => v.isActive);
 
   return (
     <div className="mx-auto max-w-7xl px-4 pb-20 pt-6 sm:px-6 lg:px-8">
-      {/* RBAC Forbidden Alert if a BUYER tried accessing /admin/* */}
       {sp.forbidden === 'admin' && (
         <div
           role="alert"
           className="mb-6 rounded-2xl bg-[#FCECEC] px-5 py-3.5 text-xs font-semibold text-[#8E2323] border border-[#8E2323]/30"
         >
-          Akses Ditolak (403 Forbidden): Halaman `/admin/*` hanya dapat diakses oleh Pengelola Atelier resmi dengan akun domain `@leclat.co.id` (Role: ADMIN).
+          Akses Ditolak (403 Forbidden): Halaman `/admin/*` khusus untuk Pengelola Atelier resmi dengan akun domain `@leclat.co.id` (Role: ADMIN).
         </div>
       )}
 
-      {/* Editorial Quiet Luxury Hero */}
+      {/* Editorial Quiet Luxury Hero (100% Dynamic DB Counts) */}
       <section className="relative overflow-hidden rounded-[32px] bg-[#1A1816] px-6 py-12 sm:px-12 sm:py-16 text-[#FAF8F5] shadow-[0_22px_54px_rgba(26,24,22,0.16)]">
         <div
           aria-hidden="true"
@@ -54,7 +51,7 @@ export default async function HomePage({
           <div className="lg:col-span-7 space-y-5">
             <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#C5A059] border border-[#C5A059]/35">
               <BrandIcon name="tracking/scbd-atelier" size={14} className="invert" />
-              <span>Atelier Flagship • District 8 SCBD, Jakarta Selatan</span>
+              <span>Atelier Flagship • SCBD Jakarta</span>
             </div>
 
             <h1 className="font-serif text-4xl sm:text-6xl font-medium leading-[1.08] tracking-tight text-[#FAF8F5]">
@@ -62,7 +59,7 @@ export default async function HomePage({
             </h1>
 
             <p className="max-w-xl text-xs sm:text-sm leading-relaxed text-[#FAF8F5]/80">
-              Jelajahi lebih dari <strong>72 kreasi skincare ultra-luxury</strong> (148+ SKU varian) dari 11 rumah kecantikan legendaris dunia. Tersimpan di ruang berpendingin 18°C, teregistrasi resmi BPOM, dan diantar langsung dari SCBD Jakarta Selatan dengan pelacakan peta kurir secara *real-time*.
+              Jelajahi <strong>{metrics.totalProducts} kreasi skincare ultra-luxury</strong> ({metrics.totalSkus} SKU varian aktif) dari {metrics.totalBrands} rumah kecantikan legendaris dunia dengan pratinjau botol <strong>3D 360° interaktif</strong>, registrasi resmi BPOM, dan pelacakan peta kurir *real-time*.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -70,7 +67,7 @@ export default async function HomePage({
                 href="/catalog"
                 className="inline-flex items-center gap-2.5 rounded-full bg-[#C5A059] px-7 py-3.5 text-xs font-bold uppercase tracking-[0.16em] text-[#1A1816] transition hover:bg-[#D5B26E]"
               >
-                <span>Jelajahi 72+ Koleksi</span>
+                <span>Jelajahi Koleksi</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
@@ -78,39 +75,50 @@ export default async function HomePage({
                 className="inline-flex items-center gap-2 rounded-full bg-white/10 px-6 py-3.5 text-xs font-semibold text-[#FAF8F5] border border-white/20 transition hover:bg-white/20"
               >
                 <BrandIcon name="storefront/authentic-shield" size={16} className="invert" />
-                <span>Cek Keaslian Batch</span>
+                <span>Cek Keaslian SKU/BPOM</span>
               </Link>
             </div>
           </div>
 
-          {/* Right Couture Emblem Card */}
           <div className="lg:col-span-5 flex flex-col items-center justify-center rounded-[26px] bg-white/5 p-7 border border-[#C5A059]/30 backdrop-blur-sm">
             <BrandLogo variant="light" className="h-28 w-auto" />
             <div className="mt-6 grid grid-cols-3 gap-3 w-full text-center border-t border-white/10 pt-5">
               <div>
-                <p className="font-serif text-2xl font-semibold text-[#C5A059]">11</p>
-                <p className="text-[10px] uppercase tracking-wider text-[#FAF8F5]/70">Luxury Maisons</p>
+                <p className="font-serif text-2xl font-semibold text-[#C5A059]">
+                  {metrics.totalBrands}
+                </p>
+                <p className="text-[10px] uppercase tracking-wider text-[#FAF8F5]/70">
+                  Luxury Maisons
+                </p>
               </div>
               <div>
-                <p className="font-serif text-2xl font-semibold text-[#C5A059]">72+</p>
-                <p className="text-[10px] uppercase tracking-wider text-[#FAF8F5]/70">Produk Resmi</p>
+                <p className="font-serif text-2xl font-semibold text-[#C5A059]">
+                  {metrics.totalProducts}
+                </p>
+                <p className="text-[10px] uppercase tracking-wider text-[#FAF8F5]/70">
+                  Produk Aktif
+                </p>
               </div>
               <div>
-                <p className="font-serif text-2xl font-semibold text-[#C5A059]">148+</p>
-                <p className="text-[10px] uppercase tracking-wider text-[#FAF8F5]/70">Varian SKU</p>
+                <p className="font-serif text-2xl font-semibold text-[#C5A059]">
+                  {metrics.totalSkus}
+                </p>
+                <p className="text-[10px] uppercase tracking-wider text-[#FAF8F5]/70">
+                  Varian SKU
+                </p>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 4 Luxury Pillars with Brand Pack Icons */}
+      {/* 4 Luxury Pillars */}
       <section className="mt-8 grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
         {[
           {
             icon: 'storefront/authentic-shield' as const,
             title: '100% Resmi BPOM',
-            desc: 'Terverifikasi nomor NA BPOM & kode batch pabrik.',
+            desc: 'Terverifikasi nomor NA BPOM & kode SKU langsung dari database.',
           },
           {
             icon: 'tracking/delivery-truck' as const,
@@ -120,12 +128,14 @@ export default async function HomePage({
           {
             icon: 'storefront/gift-sample' as const,
             title: '2 Sampel Deluxe Gratis',
-            desc: 'Bebas pilih 2 miniatur mewah & kotak pita emas.',
+            desc: 'Bebas pilih 2 miniatur mewah & kotak pita sutra emas.',
           },
           {
             icon: 'storefront/voucher' as const,
-            title: 'Privilege Atelier Voucher',
-            desc: 'Gunakan kode LECLAT10 atau WELCOME500K di keranjang.',
+            title: 'Privilege Voucher Aktif',
+            desc: activeVouchers[0]
+              ? `Gunakan kode ${activeVouchers[0].code} pada halaman Tas Belanja.`
+              : 'Nikmati penawaran eksklusif anggota L’ÉCLAT.',
           },
         ].map((p) => (
           <div
@@ -143,12 +153,12 @@ export default async function HomePage({
         ))}
       </section>
 
-      {/* 11 Luxury Maisons Directory */}
+      {/* Dynamic Brands Directory */}
       <section className="mt-14">
         <div className="flex items-end justify-between gap-4 mb-5">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#C5A059]">
-              11 Rumah Kecantikan Dunia
+              {brands.length} Rumah Kecantikan Dunia
             </p>
             <h2 className="mt-1 font-serif text-3xl sm:text-4xl font-semibold text-[#1A1816]">
               Kurasi Resmi Maison
@@ -207,16 +217,16 @@ export default async function HomePage({
         </div>
       </section>
 
-      {/* 7 Skincare Ritual Categories */}
+      {/* Dynamic Categories from Database */}
       <section className="mt-14">
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#C5A059]">
           Eksplorasi Berdasarkan Tekstur
         </p>
         <h2 className="mt-1 mb-5 font-serif text-3xl font-semibold text-[#1A1816]">
-          7 Kategori Ritual Skincare
+          Kategori Ritual Skincare
         </h2>
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
-          {CATEGORIES.map((cat) => (
+          {metrics.categories.map((cat) => (
             <Link
               key={cat.name}
               href={`/catalog?category=${encodeURIComponent(cat.name)}`}
@@ -226,14 +236,14 @@ export default async function HomePage({
               <p className="mt-2.5 font-serif text-xl font-semibold text-[#1A1816] group-hover:text-[#C5A059]">
                 {cat.name}
               </p>
-              <p className="mt-0.5 text-[11px] text-[#6E675F]">{cat.desc}</p>
+              <p className="mt-0.5 text-[11px] text-[#6E675F]">{cat.count} Produk Aktif</p>
             </Link>
           ))}
         </div>
       </section>
 
-      {/* Active Vouchers Banner */}
-      {vouchers.filter((v) => v.isActive).length > 0 && (
+      {/* Dynamic Vouchers Banner */}
+      {activeVouchers.length > 0 && (
         <section className="mt-14 rounded-[28px] bg-white p-6 sm:p-8 border border-[#E6E0D6]">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
@@ -245,34 +255,30 @@ export default async function HomePage({
                   Privilege Vouchers Atelier Aktif
                 </h2>
                 <p className="text-xs text-[#6E675F]">
-                  Salin kode promo berikut dan masukkan pada halaman Tas Belanja (`/cart`).
+                  Kode promo dinamis langsung dari database — gunakan di halaman Tas Belanja (`/cart`).
                 </p>
               </div>
             </div>
 
             <div className="flex flex-wrap gap-2.5">
-              {vouchers
-                .filter((v) => v.isActive)
-                .slice(0, 3)
-                .map((v) => (
-                  <div
-                    key={v.id}
-                    className="rounded-2xl bg-[#FAF8F5] px-4 py-2.5 border border-dashed border-[#C5A059]"
-                  >
-                    <p className="text-xs font-bold tracking-wider text-[#1A1816]">{v.code}</p>
-                    <p className="text-[10px] text-[#6E675F]">
-                      {v.discountType === 'PERCENTAGE'
-                        ? `Diskon ${v.discountValue}%`
-                        : `Potongan Rp ${v.discountValue.toLocaleString('id-ID')}`}
-                    </p>
-                  </div>
-                ))}
+              {activeVouchers.slice(0, 4).map((v) => (
+                <div
+                  key={v.id}
+                  className="rounded-2xl bg-[#FAF8F5] px-4 py-2.5 border border-dashed border-[#C5A059]"
+                >
+                  <p className="text-xs font-bold tracking-wider text-[#1A1816]">{v.code}</p>
+                  <p className="text-[10px] text-[#6E675F]">
+                    {v.discountType === 'PERCENTAGE'
+                      ? `Diskon ${v.discountValue}%`
+                      : `Potongan Rp ${v.discountValue.toLocaleString('id-ID')}`}
+                  </p>
+                </div>
+              ))}
             </div>
           </div>
         </section>
       )}
 
-      {/* Recently Viewed Products */}
       <RecentlyViewedRail />
     </div>
   );

@@ -65,6 +65,18 @@ export default async function AdminDashboardPage() {
         </div>
       </div>
 
+      {/* Neon.tech PostgreSQL Live Status Banner */}
+      {analytics.databaseMode !== 'neon-postgresql' && (
+        <div className="rounded-[22px] bg-[#FDF4E7] p-4 border border-[#A35C14]/30 text-xs text-[#A35C14]">
+          <p className="font-bold">
+            Mode Penyimpanan Sementara Aktif — Hubungkan Database Neon.tech PostgreSQL untuk Persistensi Penuh:
+          </p>
+          <p className="mt-1 leading-relaxed text-[#6E675F]">
+            Buka <strong>Vercel Project Settings → Storage → Add Neon Postgres</strong> (atau tambahkan variabel <code className="font-mono font-bold text-[#1A1816]">DATABASE_URL</code> dari Neon.tech). Saat terhubung, sistem akan <strong>otomatis membuat seluruh 12 tabel Prisma dan mengisi 72+ produk, 149 SKU, akun Admin/Buyer, serta voucher</strong> ke PostgreSQL Neon Anda.
+          </p>
+        </div>
+      )}
+
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {kpis.map((k) => (

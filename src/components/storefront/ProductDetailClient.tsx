@@ -2,12 +2,32 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { ArrowLeft, CheckCircle2, Minus, Plus, Star } from 'lucide-react';
 import { BrandIcon } from '@/components/ui/BrandAssets';
 import { ProductCard } from '@/components/storefront/ProductCard';
 import { RecentlyViewedRail } from '@/components/storefront/RecentlyViewedRail';
 import { useEcommerce } from '@/context/EcommerceProvider';
 import type { ProductDTO } from '@/types/ecommerce';
+
+const LuxuryProduct3DShowcase = dynamic(
+  () =>
+    import('@/components/three/LuxuryProduct3D').then(
+      (mod) => mod.LuxuryProduct3DShowcase
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div
+        role="status"
+        aria-busy="true"
+        className="flex h-[480px] w-full items-center justify-center rounded-[28px] bg-[#F4F0EA] animate-pulse border border-[#E6E0D6] font-serif text-lg text-[#6E675F]"
+      >
+        Memuat Studio 3D 360°...
+      </div>
+    ),
+  }
+);
 
 export function ProductDetailClient({
   product,
@@ -28,7 +48,6 @@ export function ProductDetailClient({
   const [selectedVariantId, setSelectedVariantId] = useState(
     product.variants[0]?.id ?? ''
   );
-  const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [qty, setQty] = useState(1);
   const [activeTab, setActiveTab] = useState<'editorial' | 'ingredients' | 'reviews'>(
     'editorial'
@@ -63,40 +82,9 @@ export function ProductDetailClient({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-        {/* Left Gallery */}
-        <div className="lg:col-span-6 space-y-3">
-          <div className="relative aspect-square w-full overflow-hidden rounded-[28px] bg-white border border-[#E6E0D6] shadow-xs">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={product.images[activeImageIdx] ?? product.images[0]}
-              alt={product.name}
-              className="h-full w-full object-cover"
-            />
-
-            {/* BPOM & Authentic Seal */}
-            <div className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3.5 py-1.5 text-[11px] font-bold text-[#265C3E] shadow-xs border border-[#E6E0D6]">
-              <BrandIcon name="storefront/authentic-shield" size={15} />
-              <span>BPOM {product.bpomNumber}</span>
-            </div>
-          </div>
-
-          {product.images.length > 1 && (
-            <div className="flex gap-3">
-              {product.images.map((img, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => setActiveImageIdx(i)}
-                  className={`h-20 w-20 overflow-hidden rounded-2xl border-2 transition ${
-                    activeImageIdx === i ? 'border-[#C5A059]' : 'border-[#E6E0D6]'
-                  }`}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={img} alt="" className="h-full w-full object-cover" />
-                </button>
-              ))}
-            </div>
-          )}
+        {/* Left Interactive 3D 360° Vessel + Texture + Photo Gallery */}
+        <div className="lg:col-span-6 lg:sticky lg:top-24">
+          <LuxuryProduct3DShowcase product={product} />
         </div>
 
         {/* Right Purchase & Variant Controls */}
