@@ -1,13 +1,24 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
-import { ArrowLeft, CheckCircle2, Minus, Plus, Star } from 'lucide-react';
+import {
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  Copy,
+  Minus,
+  Plus,
+  ShieldAlert,
+  ShieldCheck,
+  Star,
+} from 'lucide-react';
 import { BrandIcon } from '@/components/ui/BrandAssets';
 import { ProductCard } from '@/components/storefront/ProductCard';
 import { RecentlyViewedRail } from '@/components/storefront/RecentlyViewedRail';
 import { useEcommerce } from '@/context/EcommerceProvider';
+import { getIngredientDossier } from '@/lib/ingredient-profiles';
 import type { ProductDTO } from '@/types/ecommerce';
 
 const LuxuryProduct3DShowcase = dynamic(
@@ -21,9 +32,9 @@ const LuxuryProduct3DShowcase = dynamic(
       <div
         role="status"
         aria-busy="true"
-        className="flex h-[480px] w-full items-center justify-center rounded-[28px] bg-[#F4F0EA] animate-pulse border border-[#E6E0D6] font-serif text-lg text-[#6E675F]"
+        className="flex h-[510px] w-full items-center justify-center rounded-[28px] bg-[#F4F0EA] animate-pulse border border-[#E6E0D6] font-serif text-lg text-[#6E675F]"
       >
-        Memuat Studio 3D 360°...
+        Memuat Botol 3D 360° &amp; Label Atelier...
       </div>
     ),
   }
@@ -43,14 +54,27 @@ export function ProductDetailClient({
     wishlistIds,
     toggleWishlistGuarded,
     recordRecentlyViewed,
+    showToast,
   } = useEcommerce();
 
   const [selectedVariantId, setSelectedVariantId] = useState(
     product.variants[0]?.id ?? ''
   );
   const [qty, setQty] = useState(1);
-  const [activeTab, setActiveTab] = useState<'editorial' | 'ingredients' | 'reviews'>(
-    'editorial'
+  const [activeTab, setActiveTab] = useState<'ingredients' | 'editorial' | 'reviews'>(
+    'ingredients'
+  );
+  const [copiedInci, setCopiedInci] = useState(false);
+
+  const dossier = useMemo(
+    () =>
+      getIngredientDossier({
+        brandSlug: product.brandSlug,
+        name: product.name,
+        category: product.category,
+        heroIngredient: product.heroIngredient,
+      }),
+    [product.brandSlug, product.name, product.category, product.heroIngredient]
   );
 
   useEffect(() => {
@@ -62,6 +86,15 @@ export function ProductDetailClient({
   const isWished = wishlistIds.includes(product.id);
   const callbackPath = `/product/${product.slug}`;
 
+  const handleCopyInci = async () => {
+    try {
+      await navigator.clipboard.writeText(dossier.fullInci.join(', '));
+      setCopiedInci(true);
+      showToast('Daftar lengkap INCI disalin ke clipboard.');
+      setTimeout(() => setCopiedInci(false), 2200);
+    } catch {}
+  };
+
   return (
     <div className="mx-auto max-w-7xl px-4 pb-20 pt-6 sm:px-6 lg:px-8">
       {/* Breadcrumb */}
@@ -71,7 +104,7 @@ export function ProductDetailClient({
           className="inline-flex items-center gap-1.5 font-semibold text-[#1A1816] hover:text-[#C5A059]"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          Kembali ke Katalog
+          Kembali ke Koleksi
         </Link>
         <span>/</span>
         <Link href={`/catalog?brand=${product.brandSlug}`} className="hover:text-[#1A1816]">
@@ -82,15 +115,18 @@ export function ProductDetailClient({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-        {/* Left Interactive 3D 360° Vessel + Texture + Photo Gallery */}
+        {/* Left: Sticky 3D 360° Realistic Bottle + Brand Label + 7 Textures + 5-Photo Gallery */}
         <div className="lg:col-span-6 lg:sticky lg:top-24">
-          <LuxuryProduct3DShowcase product={product} />
+          <LuxuryProduct3DShowcase
+            product={product}
+            selectedSizeLabel={activeVariant?.sizeLabel ?? '50 ml'}
+          />
         </div>
 
-        {/* Right Purchase & Variant Controls */}
+        {/* Right: Product Info, Dynamic Variants & Full INCI Ingredients Dossier */}
         <div className="lg:col-span-6 space-y-6">
           <div>
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <Link
                 href={`/catalog?brand=${product.brandSlug}`}
                 className="rounded-full bg-[#1A1816] px-3.5 py-1 text-xs font-bold uppercase tracking-[0.14em] text-[#C5A059]"
@@ -111,11 +147,11 @@ export function ProductDetailClient({
             </h1>
 
             <p className="mt-2 text-xs font-semibold text-[#C5A059]">
-              Hero Ingredient: {product.heroIngredient}
+              Hero Complex: {product.heroIngredient}
             </p>
           </div>
 
-          {/* Dynamic Price & Live SKU Box */}
+          {/* Dynamic Price, Variant Selector & Mandatory Login Gate Actions */}
           {activeVariant && (
             <div className="rounded-[24px] bg-white p-5 border border-[#E6E0D6] space-y-4">
               <div className="flex items-baseline justify-between gap-4">
@@ -147,10 +183,9 @@ export function ProductDetailClient({
                 </div>
               </div>
 
-              {/* Variant Selector */}
               <div>
                 <p className="text-xs font-bold text-[#1A1816] mb-2">
-                  Pilih Varian Ukuran:
+                  Pilih Varian Ukuran (Label Botol 3D Mengikuti Ukuran):
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {product.variants.map((v) => {
@@ -176,7 +211,6 @@ export function ProductDetailClient({
                 </div>
               </div>
 
-              {/* Quantity & Mandatory Login Gate Actions */}
               <div className="flex flex-wrap items-center gap-3 pt-2">
                 <div className="inline-flex items-center gap-3 rounded-full bg-[#FAF8F5] px-3.5 py-2 border border-[#E6E0D6]">
                   <button
@@ -239,30 +273,18 @@ export function ProductDetailClient({
             </div>
           )}
 
-          {/* Authenticity & Cold-Chain Assurance */}
-          <div className="grid grid-cols-2 gap-3 text-xs">
-            <div className="flex items-center gap-2.5 rounded-2xl bg-white p-3.5 border border-[#E6E0D6]">
-              <BrandIcon name="storefront/authentic-shield" size={20} />
-              <div>
-                <p className="font-bold text-[#1A1816]">100% Authentic Guarantee</p>
-                <p className="text-[11px] text-[#6E675F]">BPOM Resmi {product.bpomNumber}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2.5 rounded-2xl bg-white p-3.5 border border-[#E6E0D6]">
-              <BrandIcon name="tracking/scbd-atelier" size={20} />
-              <div>
-                <p className="font-bold text-[#1A1816]">Dikirim dari SCBD</p>
-                <p className="text-[11px] text-[#6E675F]">District 8 Jakarta Selatan</p>
-              </div>
-            </div>
-          </div>
-
-          {/* 3 Editorial Information Tabs */}
+          {/* Complete Clinical Formulation & INCI Tabs */}
           <div className="rounded-[24px] bg-white p-6 border border-[#E6E0D6]">
-            <div role="tablist" className="flex gap-5 border-b border-[#E6E0D6] pb-3 text-xs font-bold">
+            <div
+              role="tablist"
+              className="flex flex-wrap gap-5 border-b border-[#E6E0D6] pb-3 text-xs font-bold"
+            >
               {[
-                { id: 'editorial' as const, label: 'Deskripsi Editorial' },
-                { id: 'ingredients' as const, label: 'Key Ingredients & Cara Pakai' },
+                {
+                  id: 'ingredients' as const,
+                  label: `Ingredients & INCI Lengkap (${dossier.fullInci.length})`,
+                },
+                { id: 'editorial' as const, label: 'Deskripsi & Cara Pakai' },
                 {
                   id: 'reviews' as const,
                   label: `Ulasan Terverifikasi (${product.reviews?.length ?? 0})`,
@@ -285,28 +307,168 @@ export function ProductDetailClient({
               ))}
             </div>
 
-            {activeTab === 'editorial' && (
-              <div className="mt-4 space-y-3 text-xs sm:text-sm leading-relaxed text-[#6E675F]">
-                <p>{product.description}</p>
-                <p>
-                  Setiap unit <strong>{product.brandName} {product.name}</strong> disimpan pada fasilitas berpendingin terkontrol 18°C di L&apos;ÉCLAT Atelier District 8 SCBD untuk menjaga potensi bio-aktif molekul hingga tiba di tangan Anda.
-                </p>
-              </div>
-            )}
-
+            {/* TAB 1: FULL CLINICAL INGREDIENTS & COMPLETE INCI LIST */}
             {activeTab === 'ingredients' && (
-              <div className="mt-4 space-y-3 text-xs leading-relaxed text-[#6E675F]">
-                <div className="rounded-2xl bg-[#FAF8F5] p-3.5">
-                  <p className="font-bold text-[#1A1816]">Bahan Aktif Utama (Hero Ingredient):</p>
-                  <p className="mt-0.5 text-[#C5A059] font-semibold">{product.heroIngredient}</p>
+              <div className="mt-5 space-y-5 text-xs">
+                {/* Formulation Telemetry Strip */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <div className="rounded-2xl bg-[#FAF8F5] p-3 border border-[#E6E0D6]">
+                    <p className="text-[10px] uppercase tracking-wider text-[#6E675F]">Tekstur</p>
+                    <p className="mt-0.5 font-bold text-[#1A1816] line-clamp-1">
+                      {dossier.textureTitle}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl bg-[#FAF8F5] p-3 border border-[#E6E0D6]">
+                    <p className="text-[10px] uppercase tracking-wider text-[#6E675F]">Level pH</p>
+                    <p className="mt-0.5 font-bold text-[#1A1816]">{dossier.phRange}</p>
+                  </div>
+                  <div className="rounded-2xl bg-[#FAF8F5] p-3 border border-[#E6E0D6]">
+                    <p className="text-[10px] uppercase tracking-wider text-[#6E675F]">
+                      Comedogenic
+                    </p>
+                    <p className="mt-0.5 font-bold text-[#1A1816]">
+                      Level {dossier.comedogenicRating} / 4
+                    </p>
+                  </div>
+                  <div className="rounded-2xl bg-[#FAF8F5] p-3 border border-[#E6E0D6]">
+                    <p className="text-[10px] uppercase tracking-wider text-[#6E675F]">
+                      Fragrance
+                    </p>
+                    <p className="mt-0.5 font-bold text-[#1A1816] line-clamp-1">
+                      {dossier.fragranceStatus}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <p className="font-bold text-[#1A1816]">Ritual Cara Pemakaian:</p>
-                  <p className="mt-1">{product.howToUse}</p>
+
+                {/* Pregnancy & Safety Notice */}
+                <div
+                  className={`flex items-start gap-2.5 rounded-2xl p-3.5 border ${
+                    dossier.pregnancySafe
+                      ? 'bg-[#ECF4EF] border-[#265C3E]/25 text-[#265C3E]'
+                      : 'bg-[#FCECEC] border-[#8E2323]/30 text-[#8E2323]'
+                  }`}
+                >
+                  {dossier.pregnancySafe ? (
+                    <ShieldCheck className="h-4 w-4 shrink-0 mt-0.5" />
+                  ) : (
+                    <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
+                  )}
+                  <div>
+                    <p className="font-bold">
+                      {dossier.pregnancySafe
+                        ? 'Profil Aman Harian & Ibu Hamil/Menyusui'
+                        : 'Perhatian Khusus Retinol (Hindari Saat Hamil/Menyusui)'}
+                    </p>
+                    <p className="mt-0.5 opacity-90">{dossier.pregnancyNote}</p>
+                  </div>
+                </div>
+
+                {/* 4 Key Bio-Active Complexes */}
+                <div className="space-y-2.5">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#C5A059]">
+                    Bahan Aktif Bio-Seluler Utama
+                  </p>
+                  {dossier.keyActives.map((act, i) => (
+                    <div
+                      key={i}
+                      className="rounded-2xl bg-[#FAF8F5] p-3.5 border border-[#E6E0D6]"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="font-bold text-[#1A1816]">{act.name}</h3>
+                        <span className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold text-[#C5A059] border border-[#E6E0D6]">
+                          {act.role}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-[#6E675F]">Asal: {act.origin}</p>
+                      <p className="mt-1 leading-relaxed text-[#1A1816]/85">{act.benefit}</p>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Suitable Skin Types & Formulated Without */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="rounded-2xl bg-[#FAF8F5] p-3.5 border border-[#E6E0D6]">
+                    <p className="font-bold text-[#1A1816] mb-1.5">Cocok Untuk Jenis Kulit:</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {dossier.suitableSkinTypes.map((st) => (
+                        <span
+                          key={st}
+                          className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-semibold text-[#1A1816] border border-[#E6E0D6]"
+                        >
+                          {st}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl bg-[#FAF8F5] p-3.5 border border-[#E6E0D6]">
+                    <p className="font-bold text-[#1A1816] mb-1.5">Diformulasikan Tanpa:</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {dossier.formulatedWithout.map((fw) => (
+                        <span
+                          key={fw}
+                          className="rounded-full bg-[#ECF4EF] px-2.5 py-0.5 text-[10px] font-semibold text-[#265C3E]"
+                        >
+                          ✓ Bebas {fw}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Complete Scientific INCI List */}
+                <div className="rounded-2xl bg-[#FAF8F5] p-4 border border-[#E6E0D6]">
+                  <div className="flex items-center justify-between gap-2 mb-2.5">
+                    <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#1A1816]">
+                      Full INCI Composition ({dossier.fullInci.length} Bahan)
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleCopyInci}
+                      className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[10px] font-bold text-[#1A1816] border border-[#E6E0D6] hover:border-[#C5A059]"
+                    >
+                      {copiedInci ? (
+                        <>
+                          <Check className="h-3 w-3 text-[#265C3E]" />
+                          <span>Tersalin</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" />
+                          <span>Salin INCI</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {dossier.fullInci.map((ing) => (
+                      <span
+                        key={ing}
+                        className="rounded-full bg-white px-2.5 py-1 text-[11px] text-[#1A1816] border border-[#E6E0D6]"
+                      >
+                        {ing}
+                      </span>
+                    ))}
+                  </div>
                 </div>
               </div>
             )}
 
+            {/* TAB 2: EDITORIAL DESCRIPTION & APPLICATION RITUAL */}
+            {activeTab === 'editorial' && (
+              <div className="mt-4 space-y-4 text-xs sm:text-sm leading-relaxed text-[#6E675F]">
+                <p>{product.description}</p>
+                <div className="rounded-2xl bg-[#FAF8F5] p-4 border border-[#E6E0D6] text-xs space-y-1.5">
+                  <p className="font-bold text-[#1A1816]">Profil Sensoris &amp; Tekstur:</p>
+                  <p>{dossier.textureDescription}</p>
+                </div>
+                <div className="rounded-2xl bg-[#FAF8F5] p-4 border border-[#E6E0D6] text-xs space-y-1.5">
+                  <p className="font-bold text-[#1A1816]">Ritual Cara Pemakaian:</p>
+                  <p>{product.howToUse}</p>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 3: VERIFIED PURCHASE REVIEWS */}
             {activeTab === 'reviews' && (
               <div className="mt-4 space-y-3">
                 {!product.reviews || product.reviews.length === 0 ? (
