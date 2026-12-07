@@ -12,6 +12,7 @@ const STATUS_PROGRESS: Record<OrderStatus, number> = {
   IN_TRANSIT: 0.6,
   OUT_FOR_DELIVERY: 0.88,
   DELIVERED: 1.0,
+  CANCELLED: 0.0,
 };
 
 // Build a smooth curved 32-segment highway polyline between SCBD Jakarta and destination

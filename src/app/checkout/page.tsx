@@ -2,30 +2,26 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { CheckCircle2, Clock, Plus, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, Clock, Plus, ShieldCheck, Sparkles } from 'lucide-react';
 import { BrandIcon } from '@/components/ui/BrandAssets';
 import { useEcommerce } from '@/context/EcommerceProvider';
 import { INDONESIAN_CITY_COORDS, SCBD_ATELIER_HQ } from '@/data/seed-data';
-import type { AddressDTO, OrderDTO } from '@/types/ecommerce';
+import type { AddressDTO, OrderDTO, StoreSettingsDTO } from '@/types/ecommerce';
 
-const COURIERS = [
+const FALLBACK_COURIERS: StoreSettingsDTO['couriers'] = [
   {
     id: 'white-glove',
     name: "L'ÉCLAT White-Glove Courier (Same Day Jabodetabek)",
-    cost: 0,
+    costIdr: 0,
     eta: 'Tiba Hari Ini (3–5 Jam dari SCBD)',
+    isColdChain: true,
   },
   {
     id: 'paxel-luxury',
     name: 'Paxel Luxury Cold-Chain Priority (Nasional 18°C)',
-    cost: 65000,
+    costIdr: 65000,
     eta: '1 Hari Kerja (Rantai Dingin)',
-  },
-  {
-    id: 'jne-yes',
-    name: 'JNE YES Vault Priority (Nasional)',
-    cost: 55000,
-    eta: '1–2 Hari Kerja',
+    isColdChain: true,
   },
 ];
 
@@ -41,26 +37,29 @@ export default function CheckoutPage() {
   const {
     cartItems,
     formatPrice,
+    storeSettings,
     refreshCart,
     refreshNotifications,
     showToast,
   } = useEcommerce();
 
+  const couriers = storeSettings?.couriers?.length ? storeSettings.couriers : FALLBACK_COURIERS;
+  const originName = storeSettings?.originName || SCBD_ATELIER_HQ.shortName;
+  const insuranceRate = storeSettings?.insuranceRate ?? 0.002;
+
   const [addresses, setAddresses] = useState<AddressDTO[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState('');
   const [showAddAddress, setShowAddAddress] = useState(false);
 
-  // New Address Form
   const [addrLabel, setAddrLabel] = useState('Rumah');
   const [recipientName, setRecipientName] = useState('');
   const [phone, setPhone] = useState('');
   const [fullAddress, setFullAddress] = useState('');
   const [cityIdx, setCityIdx] = useState(0);
 
-  const [selectedCourier, setSelectedCourier] = useState(COURIERS[0]);
+  const [selectedCourierId, setSelectedCourierId] = useState(couriers[0].id);
   const [paymentMethod, setPaymentMethod] = useState(PAYMENT_METHODS[0].id);
 
-  // Prefs carried from /cart
   const [prefs, setPrefs] = useState<{
     voucherCode: string;
     discountAmount: number;
@@ -80,6 +79,8 @@ export default function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
   const [simulatingPay, setSimulatingPay] = useState(false);
 
+  const selectedCourier = couriers.find((c) => c.id === selectedCourierId) ?? couriers[0];
+
   useEffect(() => {
     try {
       const saved = sessionStorage.getItem('leclat_checkout_prefs');
@@ -91,11 +92,8 @@ export default function CheckoutPage() {
       .then((data: { addresses?: AddressDTO[] }) => {
         const list = data.addresses ?? [];
         setAddresses(list);
-        if (list.length > 0) {
-          setSelectedAddressId(list[0].id);
-        } else {
-          setShowAddAddress(true);
-        }
+        if (list.length > 0) setSelectedAddressId(list[0].id);
+        else setShowAddAddress(true);
       })
       .catch(() => {});
   }, []);
@@ -136,10 +134,10 @@ export default function CheckoutPage() {
   };
 
   const subtotal = cartItems.reduce((s, item) => s + item.priceIdr * item.quantity, 0);
-  const insuranceCost = Math.round(subtotal * 0.002);
+  const insuranceCost = Math.round(subtotal * insuranceRate);
   const totalAmount = Math.max(
     0,
-    subtotal + selectedCourier.cost + insuranceCost - prefs.discountAmount
+    subtotal + selectedCourier.costIdr + insuranceCost - prefs.discountAmount
   );
 
   const handleCreatePendingOrder = async () => {
@@ -154,7 +152,7 @@ export default function CheckoutPage() {
       body: JSON.stringify({
         addressId: selectedAddressId,
         courierName: selectedCourier.name,
-        shippingCost: selectedCourier.cost,
+        shippingCost: selectedCourier.costIdr,
         voucherCode: prefs.voucherCode || undefined,
         paymentMethod,
         giftWrap: prefs.giftWrap,
@@ -195,7 +193,6 @@ export default function CheckoutPage() {
   const mins = String(Math.floor(countdownSec / 60)).padStart(2, '0');
   const secs = String(countdownSec % 60).padStart(2, '0');
 
-  // STEP 2 SCREEN: STATIC PAYMENT INSTRUCTIONS + PORTFOLIO SIMULATION BUTTON (PRD 5.4)
   if (pendingOrder) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-12">
@@ -214,7 +211,7 @@ export default function CheckoutPage() {
             </div>
 
             <div className="text-right">
-              <p className="inline-flex items-center gap-1 text-xs font-bold text-[#A35C14]">
+              <p className="inline-flex items-center gap-1 text-xs font-bold text-[#A35C14] tabular-nums">
                 <Clock className="h-3.5 w-3.5" />
                 00:{mins}:{secs}
               </p>
@@ -233,7 +230,7 @@ export default function CheckoutPage() {
                 8801 0829 2026 {pendingOrder.orderNumber.slice(-4)}
               </span>
             </div>
-            <div className="flex justify-between border-t border-[#E6E0D6] pt-2 text-sm font-bold text-[#1A1816]">
+            <div className="flex justify-between border-t border-[#E6E0D6] pt-2 text-sm font-bold text-[#1A1816] tabular-nums">
               <span>Total Pembayaran</span>
               <span>{formatPrice(pendingOrder.totalAmount)}</span>
             </div>
@@ -242,7 +239,7 @@ export default function CheckoutPage() {
           <div className="rounded-2xl bg-[#ECF4EF] p-4 text-xs text-[#265C3E] border border-[#265C3E]/25">
             <p className="font-bold">Mode Simulasi Portofolio (Atomic Prisma Transaction):</p>
             <p className="mt-1 leading-relaxed">
-              Menekan tombol di bawah akan mengubah status menjadi <strong>PAID</strong>, memotong stok varian di database secara atomik, mengosongkan keranjang, mencatat log keberangkatan dari <strong>{SCBD_ATELIER_HQ.shortName}</strong>, dan membuka peta animasi truk *real-time*.
+              Menekan tombol di bawah akan mengubah status menjadi <strong>PAID</strong>, memotong stok &amp; mencatat buku besar stok (`ORDER_DEDUCT`), mengosongkan keranjang, mencatat log keberangkatan dari <strong>{originName}</strong>, dan membuka peta animasi truk real-time.
             </p>
           </div>
 
@@ -277,7 +274,6 @@ export default function CheckoutPage() {
 
       <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <div className="lg:col-span-8 space-y-6">
-          {/* 1. Shipping Address with City Coordinates */}
           <section className="rounded-[24px] bg-white p-6 border border-[#E6E0D6] space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
@@ -388,7 +384,6 @@ export default function CheckoutPage() {
             )}
           </section>
 
-          {/* 2. Courier & Mandatory Insurance */}
           <section className="rounded-[24px] bg-white p-6 border border-[#E6E0D6] space-y-4">
             <div className="flex items-center gap-2.5">
               <BrandIcon name="tracking/delivery-truck" size={24} />
@@ -397,19 +392,19 @@ export default function CheckoutPage() {
                   2. Ekspedisi &amp; Asuransi Pengiriman
                 </h2>
                 <p className="text-xs text-[#6E675F]">
-                  Titik Asal Pengiriman: <strong>{SCBD_ATELIER_HQ.shortName}</strong>
+                  Titik Asal Pengiriman (Admin CMS): <strong>{originName}</strong>
                 </p>
               </div>
             </div>
 
             <div className="space-y-2.5">
-              {COURIERS.map((c) => {
+              {couriers.map((c) => {
                 const active = selectedCourier.id === c.id;
                 return (
                   <button
                     key={c.id}
                     type="button"
-                    onClick={() => setSelectedCourier(c)}
+                    onClick={() => setSelectedCourierId(c.id)}
                     className={`flex w-full items-center justify-between rounded-2xl p-4 text-left text-xs transition border ${
                       active
                         ? 'bg-[#F7F1E3] border-[#C5A059]'
@@ -420,8 +415,8 @@ export default function CheckoutPage() {
                       <p className="font-bold text-[#1A1816]">{c.name}</p>
                       <p className="text-[#6E675F]">{c.eta}</p>
                     </div>
-                    <span className="font-bold text-[#1A1816]">
-                      {c.cost === 0 ? 'GRATIS' : formatPrice(c.cost)}
+                    <span className="font-bold text-[#1A1816] tabular-nums">
+                      {c.costIdr === 0 ? 'GRATIS' : formatPrice(c.costIdr)}
                     </span>
                   </button>
                 );
@@ -431,13 +426,12 @@ export default function CheckoutPage() {
             <div className="flex items-center gap-2 rounded-2xl bg-[#ECF4EF] px-4 py-3 text-xs text-[#265C3E]">
               <ShieldCheck className="h-4 w-4 shrink-0" />
               <span>
-                Asuransi Perlindungan Barang Mewah Wajib (0.2% dari subtotal):{' '}
-                <strong>{formatPrice(insuranceCost)}</strong>
+                Asuransi Perlindungan Barang Mewah Wajib ({(insuranceRate * 100).toFixed(2)}%):{' '}
+                <strong className="tabular-nums">{formatPrice(insuranceCost)}</strong>
               </span>
             </div>
           </section>
 
-          {/* 3. Static Payment Method */}
           <section className="rounded-[24px] bg-white p-6 border border-[#E6E0D6] space-y-4">
             <div className="flex items-center gap-2.5">
               <BrandIcon name="storefront/checkout-card" size={20} />
@@ -469,26 +463,32 @@ export default function CheckoutPage() {
           </section>
         </div>
 
-        {/* Right Summary */}
         <div className="lg:col-span-4 rounded-[28px] bg-white p-6 border border-[#E6E0D6] space-y-4 lg:sticky lg:top-24">
           <h2 className="font-serif text-2xl font-semibold text-[#1A1816]">
             Konfirmasi Akhir
           </h2>
 
-          <div className="max-h-52 overflow-y-auto space-y-2 border-b border-[#E6E0D6] pb-3 text-xs">
+          <div className="max-h-56 overflow-y-auto space-y-2.5 border-b border-[#E6E0D6] pb-3 text-xs">
             {cartItems.map((item) => (
-              <div key={item.id} className="flex justify-between gap-2">
-                <span className="truncate text-[#6E675F]">
-                  {item.quantity}× {item.productName} ({item.sizeLabel})
-                </span>
-                <span className="shrink-0 font-semibold text-[#1A1816]">
-                  {formatPrice(item.priceIdr * item.quantity)}
-                </span>
+              <div key={item.id} className="space-y-0.5">
+                <div className="flex justify-between gap-2">
+                  <span className="truncate text-[#6E675F]">
+                    {item.quantity}× {item.productName} ({item.sizeLabel})
+                  </span>
+                  <span className="shrink-0 font-semibold text-[#1A1816] tabular-nums">
+                    {formatPrice(item.priceIdr * item.quantity)}
+                  </span>
+                </div>
+                {item.engravingText && (
+                  <p className="inline-flex items-center gap-1 text-[10px] font-bold text-[#C5A059]">
+                    <Sparkles className="h-2.5 w-2.5" /> Ukiran: {item.engravingText}
+                  </p>
+                )}
               </div>
             ))}
           </div>
 
-          <div className="space-y-2 text-xs">
+          <div className="space-y-2 text-xs tabular-nums">
             <div className="flex justify-between text-[#6E675F]">
               <span>Subtotal</span>
               <span className="font-semibold text-[#1A1816]">{formatPrice(subtotal)}</span>
@@ -496,11 +496,11 @@ export default function CheckoutPage() {
             <div className="flex justify-between text-[#6E675F]">
               <span>Ongkos Kirim</span>
               <span className="font-semibold text-[#1A1816]">
-                {selectedCourier.cost === 0 ? 'GRATIS' : formatPrice(selectedCourier.cost)}
+                {selectedCourier.costIdr === 0 ? 'GRATIS' : formatPrice(selectedCourier.costIdr)}
               </span>
             </div>
             <div className="flex justify-between text-[#6E675F]">
-              <span>Asuransi Wajib (0.2%)</span>
+              <span>Asuransi Wajib ({(insuranceRate * 100).toFixed(2)}%)</span>
               <span className="font-semibold text-[#1A1816]">{formatPrice(insuranceCost)}</span>
             </div>
             {prefs.discountAmount > 0 && (

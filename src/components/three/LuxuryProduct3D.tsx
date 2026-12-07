@@ -4,169 +4,20 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { ContactShadows, Float, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
+import { ChevronLeft, ChevronRight, Moon, RotateCcw, Sun } from 'lucide-react';
 import { getIngredientDossier, Texture3DType } from '@/lib/ingredient-profiles';
 import { buildFullProductGallery, ProductCategory } from '@/lib/bottle-artwork';
-import type { ProductDTO } from '@/types/ecommerce';
-
-interface BrandCoutureSpec {
-  bodyColor: string;
-  innerColor: string;
-  capColor: string;
-  accentColor: string;
-  labelBg: string;
-  labelInk: string;
-  labelBorder: string;
-  monogram: string;
-  countryLabel: string;
-  glassy: boolean;
-  pearlsColor?: string;
-}
-
-const BRAND_COUTURE_SPECS: Record<string, BrandCoutureSpec> = {
-  'la-mer': {
-    bodyColor: '#F5F2EA',
-    innerColor: '#E5EFE9',
-    capColor: '#D4B26A',
-    accentColor: '#1B4D3E',
-    labelBg: '#F9F7F2',
-    labelInk: '#1A1816',
-    labelBorder: '#1B4D3E',
-    monogram: 'LM',
-    countryLabel: 'NEW YORK • MARINE BIO-FERMENT',
-    glassy: false,
-  },
-  'la-prairie': {
-    bodyColor: '#132C63',
-    innerColor: '#0A193B',
-    capColor: '#D6DBE3',
-    accentColor: '#C5A059',
-    labelBg: '#0E224F',
-    labelInk: '#F5F7FA',
-    labelBorder: '#C9D0DB',
-    monogram: 'LP',
-    countryLabel: 'SWITZERLAND • CELLULAR SCIENCE',
-    glassy: true,
-    pearlsColor: '#E5C068',
-  },
-  'cle-de-peau-beaute': {
-    bodyColor: '#E6CB97',
-    innerColor: '#C59A4B',
-    capColor: '#DFC078',
-    accentColor: '#1E243B',
-    labelBg: '#1C2238',
-    labelInk: '#F4DFB0',
-    labelBorder: '#D4AF5A',
-    monogram: 'CdP',
-    countryLabel: 'TOKYO • RADIANCE INTELLIGENCE',
-    glassy: true,
-  },
-  'dior-prestige': {
-    bodyColor: '#F4D2D8',
-    innerColor: '#E9B1BC',
-    capColor: '#D9B66C',
-    accentColor: '#C5A059',
-    labelBg: '#FBF5F6',
-    labelInk: '#1A1816',
-    labelBorder: '#C5A059',
-    monogram: 'CD',
-    countryLabel: 'PARIS • ROSE DE GRANVILLE',
-    glassy: true,
-    pearlsColor: '#E8B372',
-  },
-  'chanel-sublimage': {
-    bodyColor: '#EFE4CE',
-    innerColor: '#DFC48A',
-    capColor: '#151413',
-    accentColor: '#C5A059',
-    labelBg: '#FAF7F0',
-    labelInk: '#1A1816',
-    labelBorder: '#1A1816',
-    monogram: 'CS',
-    countryLabel: 'PARIS • VANILLA PLANIFOLIA',
-    glassy: true,
-  },
-  sulwhasoo: {
-    bodyColor: '#D58735',
-    innerColor: '#A85C16',
-    capColor: '#E7C785',
-    accentColor: '#C5A059',
-    labelBg: '#9F5818',
-    labelInk: '#FDF7EC',
-    labelBorder: '#E7C785',
-    monogram: 'SW',
-    countryLabel: 'SEOUL • HERITAGE GINSENG',
-    glassy: true,
-  },
-  'sk-ii': {
-    bodyColor: '#F0EDE7',
-    innerColor: '#E8ECEE',
-    capColor: '#D2D6DC',
-    accentColor: '#991B24',
-    labelBg: '#FAF8F5',
-    labelInk: '#991B24',
-    labelBorder: '#991B24',
-    monogram: 'SK-II',
-    countryLabel: 'KYOTO • PITERA™ ESSENCE',
-    glassy: true,
-  },
-  'sisley-paris': {
-    bodyColor: '#F3EEE7',
-    innerColor: '#4E1F34',
-    capColor: '#D6B46A',
-    accentColor: '#4E1F34',
-    labelBg: '#FAF7F4',
-    labelInk: '#3D1829',
-    labelBorder: '#C5A059',
-    monogram: 'SP',
-    countryLabel: 'PARIS • PHYTO-COSMETOLOGY',
-    glassy: false,
-  },
-  'guerlain-orchidee-imperiale': {
-    bodyColor: '#162246',
-    innerColor: '#0C142B',
-    capColor: '#D6B159',
-    accentColor: '#D6B159',
-    labelBg: '#121D3D',
-    labelInk: '#F6E7C3',
-    labelBorder: '#D6B159',
-    monogram: 'G',
-    countryLabel: 'PARIS • ORCHIDÉE IMPÉRIALE',
-    glassy: true,
-  },
-  'augustinus-bader': {
-    bodyColor: '#143366',
-    innerColor: '#0E244A',
-    capColor: '#C07C47',
-    accentColor: '#C07C47',
-    labelBg: '#143366',
-    labelInk: '#FAF8F5',
-    labelBorder: '#C07C47',
-    monogram: 'AB',
-    countryLabel: 'GERMANY • TFC8® BIOMEDICAL',
-    glassy: false,
-  },
-  'valmont-helena-rubinstein': {
-    bodyColor: '#F3F1EC',
-    innerColor: '#1D4435',
-    capColor: '#1A1816',
-    accentColor: '#C5A059',
-    labelBg: '#FAF8F5',
-    labelInk: '#1A1816',
-    labelBorder: '#1D4435',
-    monogram: 'VH',
-    countryLabel: 'SWITZERLAND • CELLULAR CLINIC',
-    glassy: false,
-  },
-};
+import { resolveDefaultStudio3DConfig } from '@/lib/studio-3d-defaults';
+import type { ProductDTO, Studio3DConfig } from '@/types/ecommerce';
 
 // High-DPI Couture Typography Label CanvasTexture wrapped directly onto the 3D bottle
 function useBottleLabelTexture(
   brandName: string,
   productName: string,
   sizeLabel: string,
-  spec: BrandCoutureSpec,
-  isDarkBandage: boolean
+  config: Studio3DConfig,
+  engravingText?: string
 ) {
   const texture = useMemo(() => {
     if (typeof document === 'undefined') return null;
@@ -176,18 +27,18 @@ function useBottleLabelTexture(
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
 
-    const bg = isDarkBandage ? '#181716' : spec.labelBg;
-    const ink = isDarkBandage ? '#F5E7C6' : spec.labelInk;
-    const border = isDarkBandage ? '#C5A059' : spec.labelBorder;
+    const bg = config.labelBg || '#F9F7F2';
+    const ink = config.labelInk || '#1A1816';
+    const border = config.labelBorder || '#C5A059';
 
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     // Subtle matte luxury paper / satin foil gradient
     const sheen = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-    sheen.addColorStop(0, 'rgba(255,255,255,0.12)');
+    sheen.addColorStop(0, 'rgba(255,255,255,0.14)');
     sheen.addColorStop(0.5, 'rgba(255,255,255,0)');
-    sheen.addColorStop(1, 'rgba(0,0,0,0.08)');
+    sheen.addColorStop(1, 'rgba(0,0,0,0.09)');
     ctx.fillStyle = sheen;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -202,36 +53,36 @@ function useBottleLabelTexture(
     ctx.fillStyle = border;
     ctx.textAlign = 'center';
     ctx.font = '600 22px system-ui, -apple-system, sans-serif';
-    ctx.fillText(spec.countryLabel, canvas.width / 2, 108);
+    ctx.fillText(config.countryLabel || 'PARIS • HAUTE COSMÉTIQUE', canvas.width / 2, 102);
 
     // Brand Name in Luxury Editorial Serif
     ctx.fillStyle = ink;
     const brandUpper = brandName.toUpperCase();
-    const brandFontSize = brandUpper.length > 18 ? 50 : 64;
+    const brandFontSize = brandUpper.length > 18 ? 48 : 62;
     ctx.font = `600 ${brandFontSize}px Georgia, "Times New Roman", serif`;
-    ctx.fillText(brandUpper, canvas.width / 2, 198);
+    ctx.fillText(brandUpper, canvas.width / 2, 186);
 
     // Hairline gold divider with center diamond
     ctx.strokeStyle = border;
     ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.moveTo(280, 232);
-    ctx.lineTo(488, 232);
-    ctx.moveTo(536, 232);
-    ctx.lineTo(744, 232);
+    ctx.moveTo(280, 218);
+    ctx.lineTo(488, 218);
+    ctx.moveTo(536, 218);
+    ctx.lineTo(744, 218);
     ctx.stroke();
     ctx.fillStyle = border;
     ctx.beginPath();
-    ctx.moveTo(512, 222);
-    ctx.lineTo(522, 232);
-    ctx.lineTo(512, 242);
-    ctx.lineTo(502, 232);
+    ctx.moveTo(512, 208);
+    ctx.lineTo(522, 218);
+    ctx.lineTo(512, 228);
+    ctx.lineTo(502, 218);
     ctx.closePath();
     ctx.fill();
 
     // Product Name (auto-wrap cleanly up to 2 lines)
     ctx.fillStyle = ink;
-    ctx.font = '500 34px Georgia, "Times New Roman", serif';
+    ctx.font = '500 32px Georgia, "Times New Roman", serif';
     const words = productName.split(' ');
     let line1 = '';
     let line2 = '';
@@ -243,27 +94,54 @@ function useBottleLabelTexture(
       }
     }
     if (line2) {
-      ctx.fillText(line1, canvas.width / 2, 300);
-      ctx.fillText(line2.slice(0, 30), canvas.width / 2, 344);
+      ctx.fillText(line1, canvas.width / 2, 282);
+      ctx.fillText(line2.slice(0, 30), canvas.width / 2, 322);
     } else {
-      ctx.fillText(line1, canvas.width / 2, 320);
+      ctx.fillText(line1, canvas.width / 2, 302);
     }
 
-    // Volume & Couture Footer
-    ctx.fillStyle = border;
-    ctx.font = '600 24px system-ui, sans-serif';
-    ctx.fillText(
-      `${sizeLabel.toUpperCase()}  •  HAUTE SOIN CELLULAIRE`,
-      canvas.width / 2,
-      430
-    );
+    const cleanEngrave = (engravingText || '').trim().toUpperCase().slice(0, 12);
+    if (cleanEngrave) {
+      // Bespoke Gold Foil Monogram Engraving Ribbon
+      const goldGrad = ctx.createLinearGradient(220, 360, 804, 424);
+      goldGrad.addColorStop(0, '#B88D3B');
+      goldGrad.addColorStop(0.5, '#F0D388');
+      goldGrad.addColorStop(1, '#B88D3B');
+
+      ctx.fillStyle = 'rgba(26, 24, 22, 0.92)';
+      ctx.fillRect(212, 358, 600, 62);
+      ctx.strokeStyle = '#C5A059';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(212, 358, 600, 62);
+
+      ctx.fillStyle = goldGrad;
+      ctx.font = 'italic 600 30px Georgia, "Times New Roman", serif';
+      ctx.fillText(`✦  ${cleanEngrave}  ✦`, canvas.width / 2, 399);
+
+      ctx.fillStyle = border;
+      ctx.font = '600 18px system-ui, sans-serif';
+      ctx.fillText(
+        `${sizeLabel.toUpperCase()}  •  BESPOKE ATELIER ENGRAVING`,
+        canvas.width / 2,
+        454
+      );
+    } else {
+      // Volume & Couture Footer
+      ctx.fillStyle = border;
+      ctx.font = '600 24px system-ui, sans-serif';
+      ctx.fillText(
+        `${sizeLabel.toUpperCase()}  •  HAUTE SOIN CELLULAIRE`,
+        canvas.width / 2,
+        430
+      );
+    }
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;
     tex.needsUpdate = true;
     return tex;
-  }, [brandName, productName, sizeLabel, spec, isDarkBandage]);
+  }, [brandName, productName, sizeLabel, config, engravingText]);
 
   useEffect(() => {
     return () => {
@@ -284,10 +162,10 @@ function useCapCrestTexture(monogram: string, capColor: string, accentColor: str
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
 
-    ctx.fillStyle = capColor;
+    ctx.fillStyle = capColor || '#D4B26A';
     ctx.fillRect(0, 0, 512, 512);
 
-    ctx.strokeStyle = accentColor;
+    ctx.strokeStyle = accentColor || '#C5A059';
     ctx.lineWidth = 8;
     ctx.beginPath();
     ctx.arc(256, 256, 214, 0, Math.PI * 2);
@@ -298,11 +176,12 @@ function useCapCrestTexture(monogram: string, capColor: string, accentColor: str
     ctx.arc(256, 256, 186, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.fillStyle = accentColor;
+    ctx.fillStyle = accentColor || '#C5A059';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '600 108px Georgia, serif';
-    ctx.fillText(monogram, 256, 260);
+    const label = (monogram || 'LE').slice(0, 5);
+    ctx.font = `600 ${label.length > 3 ? 84 : 108}px Georgia, serif`;
+    ctx.fillText(label, 256, 260);
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -370,7 +249,6 @@ function SensoryTexture3D({
     }
   });
 
-  // Sculpted curling cream peak TubeGeometry for Rich Balm / Velvet Mask
   const creamRibbonGeo = useMemo(() => {
     const pts: THREE.Vector3[] = [];
     for (let i = 0; i <= 48; i++) {
@@ -384,7 +262,6 @@ function SensoryTexture3D({
     return new THREE.TubeGeometry(curve, 72, 0.14, 20, false);
   }, []);
 
-  // Precomputed micro-pearls & bubbles for Serum / Oil / Silk Foam
   const scatterBeads = useMemo(() => {
     const arr: { pos: [number, number, number]; r: number }[] = [];
     for (let i = 0; i < 42; i++) {
@@ -407,7 +284,6 @@ function SensoryTexture3D({
 
   return (
     <group ref={groupRef} rotation={[0.42, 0, 0]}>
-      {/* Swatch Stage Plinth: Obsidian Slate for bright creams, Crystal Dish for watery/pearl serums */}
       <mesh position={[0, -0.22, 0]} receiveShadow>
         <cylinderGeometry args={[1.38, 1.24, 0.16, 64]} />
         <meshPhysicalMaterial
@@ -425,7 +301,6 @@ function SensoryTexture3D({
         <meshStandardMaterial color="#C5A059" metalness={0.9} roughness={0.16} />
       </mesh>
 
-      {/* 1. WATERY BIO-ESSENCE / LOTION (Rippling crystal liquid pool + scattered dewdrops) */}
       {textureType === 'watery-essence' && (
         <group>
           <mesh position={[0, -0.09, 0]}>
@@ -473,7 +348,6 @@ function SensoryTexture3D({
         </group>
       )}
 
-      {/* 2. MICRO-PEARL SUSPENDED GEL-SERUM */}
       {textureType === 'micro-pearl-serum' && (
         <group>
           <mesh position={[0, -0.04, 0]} scale={[1, 0.24, 1]}>
@@ -502,7 +376,6 @@ function SensoryTexture3D({
         </group>
       )}
 
-      {/* 3. LIQUID GOLD BOTANICAL OIL / NOCTURNAL ELIXIR */}
       {textureType === 'golden-oil' && (
         <group>
           <mesh position={[0, -0.07, 0]} scale={[1, 0.18, 1]}>
@@ -538,7 +411,6 @@ function SensoryTexture3D({
         </group>
       )}
 
-      {/* 4. WHIPPED MICRO-BUBBLE SILK FOAM CLEANSER */}
       {textureType === 'silk-foam' && (
         <group>
           {scatterBeads.map((b, i) => (
@@ -556,7 +428,6 @@ function SensoryTexture3D({
         </group>
       )}
 
-      {/* 5. EYE CONCENTRATE + POLISHED CRYO-MASSAGE APPLICATOR WAND */}
       {textureType === 'eye-cryo-gel' && (
         <group>
           <mesh position={[-0.36, -0.02, 0.08]} scale={[1, 0.42, 1]} castShadow>
@@ -568,7 +439,6 @@ function SensoryTexture3D({
               transmission={0.25}
             />
           </mesh>
-          {/* Metallic Cryo Applicator Wand */}
           <group position={[0.42, 0.08, -0.06]} rotation={[0.1, 0.4, Math.PI / 2.2]}>
             <mesh castShadow>
               <cylinderGeometry args={[0.06, 0.09, 1.45, 32]} />
@@ -582,7 +452,6 @@ function SensoryTexture3D({
         </group>
       )}
 
-      {/* 6 & 7. ULTRA-RICH SCULPTED BALM OR VELVET BLUSH SOUFFLÉ MASK */}
       {(textureType === 'rich-balm' || textureType === 'velvet-mask') && (
         <group>
           <mesh position={[0, -0.06, 0]} scale={[1, 0.34, 1]} castShadow>
@@ -609,44 +478,45 @@ function SensoryTexture3D({
 }
 
 // ============================================================================
-// REALISTIC CONTOURED 3D LUXURY BOTTLE / JAR PER BRAND & CATEGORY
+// 100% DB-DRIVEN REALISTIC 3D LUXURY VESSEL (10 SILHOUETTES + LIVE ENGRAVING)
 // ============================================================================
 function RealisticLuxuryBottle3D({
-  product,
+  brandName,
+  productName,
   sizeLabel,
+  config,
+  engravingText,
   isInteracting,
 }: {
-  product: ProductDTO;
+  brandName: string;
+  productName: string;
   sizeLabel: string;
+  config: Studio3DConfig;
+  engravingText?: string;
   isInteracting: boolean;
 }) {
   const groupRef = useRef<THREE.Group>(null);
-  const spec = BRAND_COUTURE_SPECS[product.brandSlug] ?? BRAND_COUTURE_SPECS['la-mer'];
-  const isDarkBandage =
-    product.name.toLowerCase().includes('re-plasty') ||
-    product.name.toLowerCase().includes('black the cream');
 
   const labelTex = useBottleLabelTexture(
-    product.brandName,
-    product.name,
+    brandName,
+    productName,
     sizeLabel,
-    spec,
-    isDarkBandage
+    config,
+    engravingText
   );
   const capCrestTex = useCapCrestTexture(
-    spec.monogram,
-    isDarkBandage ? '#181716' : spec.capColor,
-    spec.accentColor
+    config.monogram,
+    config.capColor,
+    config.accentColor
   );
 
   useFrame((_, delta) => {
     if (!groupRef.current) return;
     if (!isInteracting) {
-      groupRef.current.rotation.y += delta * 0.3;
+      groupRef.current.rotation.y += delta * 0.28;
     }
   });
 
-  // LatheGeometry sculpted contour profiles (realistic beveled shoulders & feet!)
   const taperedJarGeo = useMemo(() => {
     const pts = [
       new THREE.Vector2(0.0, -0.82),
@@ -698,22 +568,18 @@ function RealisticLuxuryBottle3D({
     return new THREE.LatheGeometry(pts, 64);
   }, []);
 
-  const isJar = product.category === 'Cream' || product.category === 'Mask';
-  const isEye = product.category === 'Eye Care';
-  const isCleanser = product.category === 'Cleanser';
-  const bodyHex = isDarkBandage ? '#191817' : spec.bodyColor;
+  const sil = config.silhouette;
+  const bodyHex = config.bodyColor || '#F5F2EA';
 
   return (
-    <Float speed={1.25} rotationIntensity={0.05} floatIntensity={0.14}>
+    <Float speed={1.2} rotationIntensity={0.04} floatIntensity={0.12}>
       <group ref={groupRef} position={[0, -0.05, 0]}>
-        {/* 1. CHANEL SUBLIMAGE ARCHITECTURAL DOUBLE-WALL SQUARE CRYSTAL CUBE */}
-        {isJar && product.brandSlug === 'chanel-sublimage' ? (
+        {sil === 'double-wall-cube' ? (
           <group>
-            {/* Outer thick crystal cube */}
             <mesh position={[0, -0.22, 0]} castShadow>
               <boxGeometry args={[1.54, 1.12, 1.54]} />
               <meshPhysicalMaterial
-                color="#FAF6EC"
+                color={bodyHex}
                 transparent
                 opacity={0.62}
                 transmission={0.74}
@@ -723,32 +589,28 @@ function RealisticLuxuryBottle3D({
                 ior={1.52}
               />
             </mesh>
-            {/* Floating inner golden refill chamber */}
             <mesh position={[0, -0.2, 0]}>
               <boxGeometry args={[1.18, 0.86, 1.18]} />
               <meshPhysicalMaterial
-                color="#DFC48A"
+                color={config.innerColor}
                 metalness={0.35}
                 roughness={0.22}
                 clearcoat={0.85}
               />
             </mesh>
-            {/* Front couture brand plaque on crystal cube */}
             {labelTex && (
               <mesh position={[0, -0.2, 0.778]}>
-                <planeGeometry args={[1.12, 0.58]} />
+                <planeGeometry args={[1.14, 0.58]} />
                 <meshPhysicalMaterial map={labelTex} roughness={0.25} clearcoat={0.4} />
               </mesh>
             )}
-            {/* Gold metallic neck collar */}
             <mesh position={[0, 0.38, 0]}>
               <boxGeometry args={[1.42, 0.08, 1.42]} />
-              <meshStandardMaterial color="#C5A059" metalness={0.94} roughness={0.14} />
+              <meshStandardMaterial color={config.accentColor} metalness={0.94} roughness={0.14} />
             </mesh>
-            {/* Obsidian piano-lacquer cap */}
             <mesh position={[0, 0.58, 0]} castShadow>
               <boxGeometry args={[1.52, 0.34, 1.52]} />
-              <meshPhysicalMaterial color="#141312" roughness={0.08} clearcoat={1} />
+              <meshPhysicalMaterial color={config.capColor} roughness={0.08} clearcoat={1} />
             </mesh>
             {capCrestTex && (
               <mesh position={[0, 0.755, 0]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -757,8 +619,7 @@ function RealisticLuxuryBottle3D({
               </mesh>
             )}
           </group>
-        ) : isJar && product.brandSlug === 'sulwhasoo' ? (
-          /* 2. SULWHASOO JOSEON MOON-JAR SCULPTED PORCELAIN */
+        ) : sil === 'moon-jar' ? (
           <group>
             <mesh geometry={moonJarGeo} castShadow>
               <meshPhysicalMaterial
@@ -769,7 +630,6 @@ function RealisticLuxuryBottle3D({
                 clearcoatRoughness={0.08}
               />
             </mesh>
-            {/* Curved Front Brand Label Band */}
             {labelTex && (
               <mesh position={[0, -0.1, 0]}>
                 <cylinderGeometry
@@ -785,11 +645,11 @@ function RealisticLuxuryBottle3D({
             )}
             <mesh position={[0, 0.36, 0]}>
               <cylinderGeometry args={[0.74, 0.76, 0.08, 56]} />
-              <meshStandardMaterial color="#C5A059" metalness={0.92} roughness={0.16} />
+              <meshStandardMaterial color={config.accentColor} metalness={0.92} roughness={0.16} />
             </mesh>
             <mesh position={[0, 0.58, 0]} castShadow>
               <cylinderGeometry args={[0.72, 0.78, 0.36, 56]} />
-              <meshStandardMaterial color={spec.capColor} metalness={0.85} roughness={0.2} />
+              <meshStandardMaterial color={config.capColor} metalness={0.85} roughness={0.2} />
             </mesh>
             {capCrestTex && (
               <mesh position={[0, 0.764, 0]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -798,8 +658,7 @@ function RealisticLuxuryBottle3D({
               </mesh>
             )}
           </group>
-        ) : isJar && product.brandSlug === 'guerlain-orchidee-imperiale' ? (
-          /* 3. GUERLAIN ORCHIDÉE IMPÉRIALE PEBBLE JAR + GOLD DOME */
+        ) : sil === 'pebble-jar' ? (
           <group>
             <mesh geometry={guerlainPebbleGeo} castShadow>
               <meshPhysicalMaterial
@@ -817,29 +676,26 @@ function RealisticLuxuryBottle3D({
                 <meshPhysicalMaterial map={labelTex} roughness={0.26} />
               </mesh>
             )}
-            {/* Recessed Imperial Gold Dome Lid */}
             <mesh position={[0, 0.34, 0]} scale={[1, 0.42, 1]} castShadow>
               <sphereGeometry args={[0.84, 48, 32]} />
-              <meshStandardMaterial color="#D6B159" metalness={0.94} roughness={0.14} />
+              <meshStandardMaterial color={config.capColor} metalness={0.94} roughness={0.14} />
             </mesh>
             <mesh position={[0, 0.28, 0]} rotation={[Math.PI / 2, 0, 0]}>
               <torusGeometry args={[0.82, 0.032, 18, 64]} />
-              <meshStandardMaterial color="#F2D98D" metalness={0.95} roughness={0.12} />
+              <meshStandardMaterial color={config.accentColor} metalness={0.95} roughness={0.12} />
             </mesh>
           </group>
-        ) : isJar ? (
-          /* 4. LA MER PORCELAIN / LA PRAIRIE COBALT / SISLEY / BADER / VALMONT / HR JAR */
+        ) : sil === 'tapered-jar' ? (
           <group>
             <mesh geometry={taperedJarGeo} castShadow>
               <meshPhysicalMaterial
                 color={bodyHex}
-                roughness={spec.glassy ? 0.12 : 0.18}
-                metalness={spec.glassy ? 0.24 : 0.06}
+                roughness={config.glassy ? 0.12 : 0.18}
+                metalness={config.glassy ? 0.24 : 0.06}
                 clearcoat={1}
                 clearcoatRoughness={0.08}
               />
             </mesh>
-            {/* Curved Couture Label Wrap */}
             {labelTex && (
               <mesh position={[0, -0.22, 0]}>
                 <cylinderGeometry
@@ -848,19 +704,13 @@ function RealisticLuxuryBottle3D({
                 <meshPhysicalMaterial map={labelTex} roughness={0.26} clearcoat={0.35} />
               </mesh>
             )}
-            {/* Metallic Shoulder Trim Ring */}
             <mesh position={[0, 0.35, 0]}>
               <cylinderGeometry args={[0.88, 0.9, 0.09, 64]} />
-              <meshStandardMaterial color={spec.accentColor} metalness={0.92} roughness={0.16} />
+              <meshStandardMaterial color={config.accentColor} metalness={0.92} roughness={0.16} />
             </mesh>
-            {/* Sculpted Heavy Luxury Lid */}
             <mesh position={[0, 0.58, 0]} castShadow>
               <cylinderGeometry args={[0.89, 0.9, 0.38, 64]} />
-              <meshStandardMaterial
-                color={isDarkBandage ? '#181716' : spec.capColor}
-                metalness={isDarkBandage ? 0.35 : 0.88}
-                roughness={0.18}
-              />
+              <meshStandardMaterial color={config.capColor} metalness={0.86} roughness={0.18} />
             </mesh>
             <mesh position={[0, 0.77, 0]} rotation={[Math.PI / 2, 0, 0]}>
               <torusGeometry args={[0.885, 0.016, 16, 64]} />
@@ -873,16 +723,10 @@ function RealisticLuxuryBottle3D({
               </mesh>
             )}
           </group>
-        ) : isEye ? (
-          /* 5. PETITE SCULPTED EYE CONCENTRATE JAR */
+        ) : sil === 'eye-jar' ? (
           <group scale={[0.82, 0.86, 0.82]}>
             <mesh geometry={taperedJarGeo} castShadow>
-              <meshPhysicalMaterial
-                color={bodyHex}
-                roughness={0.14}
-                metalness={0.22}
-                clearcoat={1}
-              />
+              <meshPhysicalMaterial color={bodyHex} roughness={0.14} metalness={0.22} clearcoat={1} />
             </mesh>
             {labelTex && (
               <mesh position={[0, -0.22, 0]}>
@@ -894,11 +738,11 @@ function RealisticLuxuryBottle3D({
             )}
             <mesh position={[0, 0.36, 0]}>
               <cylinderGeometry args={[0.86, 0.88, 0.1, 56]} />
-              <meshStandardMaterial color={spec.accentColor} metalness={0.92} roughness={0.15} />
+              <meshStandardMaterial color={config.accentColor} metalness={0.92} roughness={0.15} />
             </mesh>
             <mesh position={[0, 0.64, 0]} castShadow>
               <cylinderGeometry args={[0.86, 0.87, 0.48, 56]} />
-              <meshStandardMaterial color={spec.capColor} metalness={0.9} roughness={0.16} />
+              <meshStandardMaterial color={config.capColor} metalness={0.9} roughness={0.16} />
             </mesh>
             {capCrestTex && (
               <mesh position={[0, 0.885, 0]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -907,8 +751,7 @@ function RealisticLuxuryBottle3D({
               </mesh>
             )}
           </group>
-        ) : isCleanser ? (
-          /* 6. COUTURE CLEANSER BOTTLE / TUBE */
+        ) : sil === 'cleanser-tube' ? (
           <group>
             <mesh position={[0, 0.08, 0]} castShadow>
               <cylinderGeometry args={[0.56, 0.44, 1.56, 48]} />
@@ -924,20 +767,19 @@ function RealisticLuxuryBottle3D({
             )}
             <mesh position={[0, -0.86, 0]} castShadow>
               <cylinderGeometry args={[0.44, 0.44, 0.34, 48]} />
-              <meshStandardMaterial color={spec.capColor} metalness={0.86} roughness={0.2} />
+              <meshStandardMaterial color={config.capColor} metalness={0.86} roughness={0.2} />
             </mesh>
             <mesh position={[0, 0.88, 0]}>
               <cylinderGeometry args={[0.56, 0.56, 0.08, 48]} />
-              <meshStandardMaterial color={spec.accentColor} metalness={0.92} roughness={0.16} />
+              <meshStandardMaterial color={config.accentColor} metalness={0.92} roughness={0.16} />
             </mesh>
           </group>
-        ) : product.brandSlug === 'cle-de-peau-beaute' ? (
-          /* 7. CLÉ DE PEAU BEAUTÉ MULTI-FACETED DIAMOND PRISM FLACON */
+        ) : sil === 'diamond-prism' ? (
           <group>
             <mesh position={[0, -0.18, 0]} castShadow>
               <cylinderGeometry args={[0.58, 0.68, 1.56, 10]} />
               <meshPhysicalMaterial
-                color={spec.bodyColor}
+                color={bodyHex}
                 transparent
                 opacity={0.84}
                 transmission={0.48}
@@ -954,20 +796,19 @@ function RealisticLuxuryBottle3D({
             )}
             <mesh position={[0, -0.94, 0]}>
               <cylinderGeometry args={[0.67, 0.58, 0.16, 10]} />
-              <meshStandardMaterial color="#1E243B" metalness={0.78} roughness={0.18} />
+              <meshStandardMaterial color={config.accentColor} metalness={0.78} roughness={0.18} />
             </mesh>
             <mesh position={[0, 0.84, 0]} castShadow>
               <cylinderGeometry args={[0.36, 0.5, 0.52, 10]} />
-              <meshStandardMaterial color={spec.capColor} metalness={0.94} roughness={0.14} />
+              <meshStandardMaterial color={config.capColor} metalness={0.94} roughness={0.14} />
             </mesh>
           </group>
-        ) : product.brandSlug === 'augustinus-bader' ? (
-          /* 8. AUGUSTINUS BADER CLINICAL COBALT ALUMINUM + COPPER COLUMN */
+        ) : sil === 'column-pump' ? (
           <group>
             <mesh position={[0, -0.24, 0]} castShadow>
               <cylinderGeometry args={[0.52, 0.52, 1.48, 56]} />
               <meshPhysicalMaterial
-                color="#143366"
+                color={bodyHex}
                 metalness={0.45}
                 roughness={0.22}
                 clearcoat={0.75}
@@ -983,11 +824,11 @@ function RealisticLuxuryBottle3D({
             )}
             <mesh position={[0, 0.54, 0]}>
               <cylinderGeometry args={[0.48, 0.51, 0.09, 56]} />
-              <meshStandardMaterial color="#C07C47" metalness={0.92} roughness={0.2} />
+              <meshStandardMaterial color={config.accentColor} metalness={0.92} roughness={0.2} />
             </mesh>
             <mesh position={[0, 0.88, 0]} castShadow>
               <cylinderGeometry args={[0.49, 0.49, 0.58, 56]} />
-              <meshStandardMaterial color="#C07C47" metalness={0.88} roughness={0.24} />
+              <meshStandardMaterial color={config.capColor} metalness={0.88} roughness={0.24} />
             </mesh>
             {capCrestTex && (
               <mesh position={[0, 1.174, 0]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -997,33 +838,29 @@ function RealisticLuxuryBottle3D({
             )}
           </group>
         ) : (
-          /* 9. SCULPTED COUTURE FLACON (DIOR PRESTIGE / LA PRAIRIE / SK-II / LA MER / SULWHASOO) */
+          /* couture-flacon & emerald-dropper */
           <group>
             <mesh geometry={luxuryFlaconGeo} castShadow>
               <meshPhysicalMaterial
                 color={bodyHex}
-                transparent={spec.glassy}
-                opacity={spec.glassy ? 0.76 : 1}
-                transmission={spec.glassy ? 0.56 : 0}
+                transparent={config.glassy}
+                opacity={config.glassy ? 0.76 : 1}
+                transmission={config.glassy ? 0.56 : 0}
                 thickness={1.25}
-                roughness={product.brandSlug === 'sk-ii' ? 0.28 : 0.08}
-                metalness={spec.glassy ? 0.14 : 0.08}
+                roughness={config.glassy ? 0.1 : 0.14}
+                metalness={config.glassy ? 0.14 : 0.08}
                 clearcoat={1}
                 ior={1.5}
               />
             </mesh>
 
-            {/* Suspended Golden / Rose Micro-Pearls inside translucent glass */}
-            {spec.pearlsColor && (
-              <SuspendedPearls color={spec.pearlsColor} count={38} />
-            )}
+            {config.pearlsColor && <SuspendedPearls color={config.pearlsColor} count={38} />}
 
-            {/* Inner translucent liquid meniscus for SK-II / Essence */}
-            {!spec.pearlsColor && spec.glassy && (
+            {!config.pearlsColor && config.glassy && (
               <mesh position={[0, -0.34, 0]}>
                 <cylinderGeometry args={[0.51, 0.52, 1.12, 48]} />
                 <meshPhysicalMaterial
-                  color={spec.innerColor}
+                  color={config.innerColor}
                   transparent
                   opacity={0.45}
                   roughness={0.12}
@@ -1031,7 +868,6 @@ function RealisticLuxuryBottle3D({
               </mesh>
             )}
 
-            {/* Curved Front Couture Brand Label */}
             {labelTex && (
               <mesh position={[0, -0.24, 0]}>
                 <cylinderGeometry
@@ -1041,14 +877,12 @@ function RealisticLuxuryBottle3D({
               </mesh>
             )}
 
-            {/* Metallic Collar Ring */}
             <mesh position={[0, 0.78, 0]}>
               <cylinderGeometry args={[0.35, 0.42, 0.18, 48]} />
-              <meshStandardMaterial color={spec.accentColor} metalness={0.94} roughness={0.14} />
+              <meshStandardMaterial color={config.accentColor} metalness={0.94} roughness={0.14} />
             </mesh>
 
-            {/* Sculpted Cap or Dropper Pipette */}
-            {product.brandSlug === 'la-mer' && product.category === 'Serum' ? (
+            {sil === 'emerald-dropper' ? (
               <group>
                 <mesh position={[0, 1.08, 0]} castShadow>
                   <cylinderGeometry args={[0.18, 0.22, 0.44, 32]} />
@@ -1059,7 +893,7 @@ function RealisticLuxuryBottle3D({
               <group>
                 <mesh position={[0, 1.08, 0]} castShadow>
                   <cylinderGeometry args={[0.38, 0.39, 0.44, 48]} />
-                  <meshStandardMaterial color={spec.capColor} metalness={0.9} roughness={0.16} />
+                  <meshStandardMaterial color={config.capColor} metalness={0.9} roughness={0.16} />
                 </mesh>
                 {capCrestTex && (
                   <mesh position={[0, 1.304, 0]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -1076,26 +910,165 @@ function RealisticLuxuryBottle3D({
   );
 }
 
+// ============================================================================
+// STUDIO LIGHTING RIG (Warm Daylight vs Evening Boutique — 100% Offline Safe)
+// ============================================================================
+function StudioLightingRig({ preset }: { preset: 'daylight' | 'evening' }) {
+  if (preset === 'evening') {
+    return (
+      <>
+        <ambientLight intensity={0.62} color="#E9D8BE" />
+        <hemisphereLight args={['#F2D6A2', '#1C1917', 0.65]} />
+        <directionalLight
+          position={[4, 5, 4]}
+          intensity={2.15}
+          color="#FFE3B3"
+          castShadow
+          shadow-mapSize={[1024, 1024]}
+        />
+        <directionalLight position={[-4, 3, -3]} intensity={1.15} color="#C5A059" />
+        <pointLight position={[2.2, 2.0, 2.8]} intensity={1.4} color="#FFD791" />
+        <pointLight position={[-2.5, 1.4, -2.2]} intensity={1.2} color="#8FB5E8" />
+      </>
+    );
+  }
+  return (
+    <>
+      <ambientLight intensity={1.15} />
+      <hemisphereLight args={['#FFFDF9', '#D6CEC2', 0.95]} />
+      <directionalLight
+        position={[4, 6, 4]}
+        intensity={1.75}
+        castShadow
+        shadow-mapSize={[1024, 1024]}
+      />
+      <directionalLight position={[-4, 3, -2]} intensity={0.9} color="#FFF5E4" />
+      <pointLight position={[2.5, 2.2, 2.5]} intensity={1.05} color="#FFF4DA" />
+      <pointLight position={[-2.5, 1.5, -2.5]} intensity={0.9} color="#E6D2A8" />
+    </>
+  );
+}
+
+// ============================================================================
+// EXPORTED REUSABLE LIVE 3D PREVIEW CANVAS (Used in /admin/products Split Studio)
+// ============================================================================
+export function Live3DPreviewCanvas({
+  config,
+  brandName,
+  productName,
+  sizeLabel = '50ml',
+  mode = '3d',
+  textureColorHex = '#F9F4E8',
+  textureAccentHex = '#C5A059',
+  engravingText,
+  lighting = 'daylight',
+}: {
+  config: Studio3DConfig;
+  brandName: string;
+  productName: string;
+  sizeLabel?: string;
+  mode?: '3d' | 'texture';
+  textureColorHex?: string;
+  textureAccentHex?: string;
+  engravingText?: string;
+  lighting?: 'daylight' | 'evening';
+}) {
+  const [isInteracting, setIsInteracting] = useState(false);
+
+  return (
+    <div
+      className={`h-full w-full cursor-grab active:cursor-grabbing transition-colors duration-500 ${
+        lighting === 'evening'
+          ? 'bg-gradient-to-b from-[#1D1B19] via-[#171513] to-[#110F0E]'
+          : 'bg-gradient-to-b from-[#FCFBF8] via-[#F4F0E9] to-[#E6DFD3]'
+      }`}
+    >
+      <Canvas
+        shadows
+        dpr={[1, 2]}
+        camera={{ position: [0, 0.35, 3.85], fov: 35 }}
+        onPointerDown={() => setIsInteracting(true)}
+        onPointerUp={() => setIsInteracting(false)}
+        onPointerLeave={() => setIsInteracting(false)}
+      >
+        <StudioLightingRig preset={lighting} />
+        {mode === '3d' ? (
+          <RealisticLuxuryBottle3D
+            brandName={brandName || "L'ÉCLAT"}
+            productName={productName || 'Haute Creation'}
+            sizeLabel={sizeLabel}
+            config={config}
+            engravingText={engravingText}
+            isInteracting={isInteracting}
+          />
+        ) : (
+          <SensoryTexture3D
+            textureType={config.textureType || 'rich-balm'}
+            colorHex={textureColorHex}
+            accentHex={textureAccentHex}
+            isInteracting={isInteracting}
+          />
+        )}
+        <ContactShadows
+          position={[0, -1.16, 0]}
+          opacity={lighting === 'evening' ? 0.58 : 0.34}
+          scale={5.2}
+          blur={2.3}
+          far={2.5}
+        />
+        <OrbitControls
+          enableZoom={true}
+          enablePan={false}
+          minDistance={2.4}
+          maxDistance={5.2}
+          minPolarAngle={Math.PI / 6}
+          maxPolarAngle={Math.PI / 1.7}
+        />
+      </Canvas>
+    </div>
+  );
+}
+
+// ============================================================================
+// MAIN STOREFRONT 3D STUDIO SHOWCASE (WITH TACTILE HUD + ENGRAVING + 5-PHOTO)
+// ============================================================================
 export function LuxuryProduct3DShowcase({
   product,
   selectedSizeLabel,
+  engravingText,
 }: {
   product: ProductDTO;
   selectedSizeLabel: string;
+  engravingText?: string;
 }) {
   const [mode, setMode] = useState<'3d' | 'texture' | 'gallery'>('3d');
+  const [lighting, setLighting] = useState<'daylight' | 'evening'>('daylight');
   const [isInteracting, setIsInteracting] = useState(false);
   const [imgIdx, setImgIdx] = useState(0);
+  const orbitRef = useRef<OrbitControlsImpl | null>(null);
 
   const dossier = useMemo(
     () =>
+      product.inciDossier ??
       getIngredientDossier({
         brandSlug: product.brandSlug,
         name: product.name,
         category: product.category,
         heroIngredient: product.heroIngredient,
       }),
-    [product.brandSlug, product.name, product.category, product.heroIngredient]
+    [product]
+  );
+
+  const studioConfig = useMemo(
+    () =>
+      product.studio3dConfig ??
+      resolveDefaultStudio3DConfig({
+        brandSlug: product.brandSlug,
+        name: product.name,
+        category: product.category,
+        heroIngredient: product.heroIngredient,
+      }),
+    [product]
   );
 
   const gallerySlides = useMemo(
@@ -1113,26 +1086,79 @@ export function LuxuryProduct3DShowcase({
     [product]
   );
 
+  const isEvening = lighting === 'evening' && mode !== 'gallery';
+
   return (
     <div className="space-y-3.5">
-      <div className="relative flex h-[450px] sm:h-[520px] w-full flex-col justify-between overflow-hidden rounded-[28px] bg-gradient-to-b from-[#FCFBF8] via-[#F4F0E9] to-[#E6DFD3] border border-[#E6E0D6] shadow-xs">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_40%,rgba(255,255,255,0.95)_0%,rgba(250,248,245,0)_72%)]"
-        />
+      <div
+        className={`relative flex h-[450px] sm:h-[520px] w-full flex-col justify-between overflow-hidden rounded-[28px] border shadow-xs transition-colors duration-500 ${
+          isEvening
+            ? 'bg-gradient-to-b from-[#1E1C1A] via-[#171513] to-[#0F0E0D] border-[#2E2A25]'
+            : 'bg-gradient-to-b from-[#FCFBF8] via-[#F4F0E9] to-[#E6DFD3] border-[#E6E0D6]'
+        }`}
+      >
+        {!isEvening && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_40%,rgba(255,255,255,0.95)_0%,rgba(250,248,245,0)_72%)]"
+          />
+        )}
 
         {/* Top Badges */}
         <div className="pointer-events-none absolute left-4 top-4 z-20 inline-flex items-center gap-1.5 rounded-full bg-white/92 px-3.5 py-1.5 text-[11px] font-bold text-[#265C3E] shadow-xs backdrop-blur-md border border-[#E6E0D6]">
           <span>BPOM {product.bpomNumber}</span>
         </div>
 
-        <div className="pointer-events-none absolute right-4 top-4 z-20 rounded-full bg-[#1A1816]/88 px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#C5A059] backdrop-blur-md">
+        <div className="pointer-events-none absolute right-4 top-4 z-20 rounded-full bg-[#1A1816]/88 px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#C5A059] backdrop-blur-md border border-[#C5A059]/30">
           {mode === '3d'
-            ? `${product.brandName} • 3D 360°`
+            ? engravingText?.trim()
+              ? `Ukiran: ${engravingText.trim().toUpperCase()}`
+              : `${product.brandName} • 3D 360°`
             : mode === 'texture'
               ? dossier.textureTitle
               : `Galeri ${imgIdx + 1} / ${gallerySlides.length}`}
         </div>
+
+        {/* Floating Tactile 3D Studio HUD (Lighting Toggle + Reset Camera) */}
+        {mode !== 'gallery' && (
+          <div className="absolute right-4 top-14 z-20 flex flex-col gap-1.5">
+            <button
+              type="button"
+              onClick={() => setLighting((l) => (l === 'daylight' ? 'evening' : 'daylight'))}
+              title="Ubah Pencahayaan Studio 3D"
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-semibold backdrop-blur-md border shadow-xs transition ${
+                isEvening
+                  ? 'bg-[#2A2622]/90 border-[#C5A059]/40 text-[#F3E5C8] hover:border-[#C5A059]'
+                  : 'bg-[#FAF8F5]/88 border-[#E6E0D6] text-[#1A1816] hover:border-[#C5A059]'
+              }`}
+            >
+              {lighting === 'daylight' ? (
+                <>
+                  <Sun className="h-3.5 w-3.5 text-[#C5A059]" />
+                  <span>Warm Daylight</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="h-3.5 w-3.5 text-[#C5A059]" />
+                  <span>Evening Boutique</span>
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => orbitRef.current?.reset()}
+              title="Reset Sudut Kamera 3D"
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-semibold backdrop-blur-md border shadow-xs transition ${
+                isEvening
+                  ? 'bg-[#2A2622]/90 border-[#3B352E] text-[#E6E0D6] hover:border-[#C5A059]'
+                  : 'bg-[#FAF8F5]/88 border-[#E6E0D6] text-[#6E675F] hover:text-[#1A1816] hover:border-[#C5A059]'
+              }`}
+            >
+              <RotateCcw className="h-3 w-3" />
+              <span>Reset Kamera</span>
+            </button>
+          </div>
+        )}
 
         {/* Main Interactive Stage */}
         <div className="relative z-10 flex-1 w-full">
@@ -1144,8 +1170,6 @@ export function LuxuryProduct3DShowcase({
                 alt={gallerySlides[imgIdx]?.caption ?? product.name}
                 className="max-h-full max-w-full rounded-2xl object-contain shadow-sm"
               />
-
-              {/* Prev / Next Gallery Arrows */}
               <button
                 type="button"
                 aria-label="Foto sebelumnya"
@@ -1175,27 +1199,20 @@ export function LuxuryProduct3DShowcase({
                 onPointerUp={() => setIsInteracting(false)}
                 onPointerLeave={() => setIsInteracting(false)}
               >
-                <ambientLight intensity={1.15} />
-                <hemisphereLight args={['#FFFDF9', '#D6CEC2', 0.95]} />
-                <directionalLight
-                  position={[4, 6, 4]}
-                  intensity={1.75}
-                  castShadow
-                  shadow-mapSize={[1024, 1024]}
-                />
-                <directionalLight position={[-4, 3, -2]} intensity={0.9} color="#FFF5E4" />
-                <pointLight position={[2.5, 2.2, 2.5]} intensity={1.05} color="#FFF4DA" />
-                <pointLight position={[-2.5, 1.5, -2.5]} intensity={0.9} color="#E6D2A8" />
+                <StudioLightingRig preset={lighting} />
 
                 {mode === '3d' ? (
                   <RealisticLuxuryBottle3D
-                    product={product}
+                    brandName={product.brandName}
+                    productName={product.name}
                     sizeLabel={selectedSizeLabel}
+                    config={studioConfig}
+                    engravingText={engravingText}
                     isInteracting={isInteracting}
                   />
                 ) : (
                   <SensoryTexture3D
-                    textureType={dossier.textureType}
+                    textureType={studioConfig.textureType || dossier.textureType}
                     colorHex={dossier.textureColorHex}
                     accentHex={dossier.textureAccentHex}
                     isInteracting={isInteracting}
@@ -1204,12 +1221,13 @@ export function LuxuryProduct3DShowcase({
 
                 <ContactShadows
                   position={[0, -1.16, 0]}
-                  opacity={0.34}
+                  opacity={isEvening ? 0.56 : 0.34}
                   scale={5.2}
                   blur={2.3}
                   far={2.5}
                 />
                 <OrbitControls
+                  ref={orbitRef}
                   enableZoom={true}
                   enablePan={false}
                   minDistance={2.4}
@@ -1236,8 +1254,8 @@ export function LuxuryProduct3DShowcase({
             </p>
           )}
           {mode === '3d' && (
-            <span className="text-[11px] text-[#6E675F]">
-              Seret untuk memutar botol 360° • Gulir untuk melihat detail label
+            <span className={`text-[11px] ${isEvening ? 'text-[#C8BFA8]' : 'text-[#6E675F]'}`}>
+              Seret untuk memutar botol 360° • Gulir untuk zoom detail label & ukiran
             </span>
           )}
 

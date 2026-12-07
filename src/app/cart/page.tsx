@@ -3,37 +3,47 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Minus, Plus, Trash2 } from 'lucide-react';
+import { ArrowRight, Minus, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { BrandIcon } from '@/components/ui/BrandAssets';
 import { useEcommerce } from '@/context/EcommerceProvider';
-import { COMPLIMENTARY_SAMPLES_CATALOG } from '@/data/seed-data';
+import type { DeluxeSampleDTO } from '@/types/ecommerce';
 
 export default function CartPage() {
   const router = useRouter();
-  const { cartItems, updateCartQty, formatPrice, showToast } = useEcommerce();
+  const { cartItems, updateCartQty, formatPrice, storeSettings, showToast } = useEcommerce();
 
+  const [samplesPool, setSamplesPool] = useState<DeluxeSampleDTO[]>([]);
   const [voucherInput, setVoucherInput] = useState('');
-  const [availableVouchers, setAvailableVouchers] = useState<{ code: string }[]>([]);
+  const [availableVouchers, setAvailableVouchers] = useState<{ code: string; targetEmail?: string | null }[]>([]);
   const [appliedVoucher, setAppliedVoucher] = useState<{
     code: string;
     discountAmount: number;
   } | null>(null);
   const [voucherError, setVoucherError] = useState<string | null>(null);
 
-  const [selectedSamples, setSelectedSamples] = useState<string[]>([
-    COMPLIMENTARY_SAMPLES_CATALOG[0].brand + ' — ' + COMPLIMENTARY_SAMPLES_CATALOG[0].name,
-    COMPLIMENTARY_SAMPLES_CATALOG[1].brand + ' — ' + COMPLIMENTARY_SAMPLES_CATALOG[1].name,
-  ]);
+  const [selectedSamples, setSelectedSamples] = useState<string[]>([]);
   const [giftWrap, setGiftWrap] = useState(true);
   const [giftNote, setGiftNote] = useState('');
 
   const subtotal = cartItems.reduce((s, item) => s + item.priceIdr * item.quantity, 0);
 
   useEffect(() => {
+    fetch('/api/samples?active=true', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d: { samples?: DeluxeSampleDTO[] }) => {
+        const list = d.samples ?? [];
+        setSamplesPool(list);
+        setSelectedSamples((prev) => {
+          if (prev.length > 0) return prev;
+          return list.slice(0, 2).map((s) => `${s.brand} — ${s.name} (${s.sizeLabel})`);
+        });
+      })
+      .catch(() => {});
+
     fetch('/api/vouchers', { cache: 'no-store' })
       .then((r) => r.json())
-      .then((d: { vouchers?: { code: string; isActive: boolean }[] }) => {
-        setAvailableVouchers((d.vouchers ?? []).filter((v) => v.isActive));
+      .then((d: { vouchers?: { code: string; isActive: boolean; targetEmail?: string | null }[] }) => {
+        setAvailableVouchers((d.vouchers ?? []).filter((v) => v.isActive && !v.targetEmail));
       })
       .catch(() => {});
 
@@ -44,7 +54,9 @@ export default function CartPage() {
         if (parsed.voucherCode) setVoucherInput(parsed.voucherCode);
         if (typeof parsed.giftWrap === 'boolean') setGiftWrap(parsed.giftWrap);
         if (parsed.giftNote) setGiftNote(parsed.giftNote);
-        if (Array.isArray(parsed.selectedSamples)) setSelectedSamples(parsed.selectedSamples);
+        if (Array.isArray(parsed.selectedSamples) && parsed.selectedSamples.length > 0) {
+          setSelectedSamples(parsed.selectedSamples);
+        }
       }
     } catch {}
   }, []);
@@ -102,7 +114,8 @@ export default function CartPage() {
   };
 
   const discount = appliedVoucher?.discountAmount ?? 0;
-  const mandatoryInsurance = Math.round(subtotal * 0.002);
+  const insuranceRate = storeSettings?.insuranceRate ?? 0.002;
+  const mandatoryInsurance = Math.round(subtotal * insuranceRate);
 
   return (
     <div className="mx-auto max-w-7xl px-4 pb-20 pt-8 sm:px-6 lg:px-8">
@@ -136,9 +149,7 @@ export default function CartPage() {
         </div>
       ) : (
         <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Left Column: Items, Samples & Gift Wrapping */}
           <div className="lg:col-span-8 space-y-6">
-            {/* Cart Items List */}
             <div className="space-y-3.5">
               {cartItems.map((item) => (
                 <div
@@ -171,12 +182,17 @@ export default function CartPage() {
                       Varian: <strong>{item.sizeLabel}</strong> • SKU: {item.sku} • Sisa Stok:{' '}
                       {item.stockAvailable}
                     </p>
-                    <p className="mt-1 text-sm font-bold text-[#1A1816]">
+                    {item.engravingText && (
+                      <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#1A1816] px-3 py-0.5 text-[10px] font-bold text-[#C5A059]">
+                        <Sparkles className="h-3 w-3" />
+                        Ukiran Emas 3D: {item.engravingText}
+                      </span>
+                    )}
+                    <p className="mt-1 tabular-nums text-sm font-bold text-[#1A1816]">
                       {formatPrice(item.priceIdr * item.quantity)}
                     </p>
                   </div>
 
-                  {/* Quantity Controls */}
                   <div className="flex items-center gap-3 self-end sm:self-center">
                     <div className="inline-flex items-center gap-2.5 rounded-full bg-[#FAF8F5] px-3 py-1.5 border border-[#E6E0D6]">
                       <button
@@ -187,7 +203,7 @@ export default function CartPage() {
                       >
                         <Minus className="h-3.5 w-3.5" />
                       </button>
-                      <span className="w-5 text-center text-xs font-bold">
+                      <span className="w-5 text-center text-xs font-bold tabular-nums">
                         {item.quantity}
                       </span>
                       <button
@@ -214,7 +230,7 @@ export default function CartPage() {
               ))}
             </div>
 
-            {/* Complimentary Samples (Pick up to 2 — PRD 5.3) */}
+            {/* Dynamic Complimentary Deluxe Samples from /api/samples */}
             <div className="rounded-[24px] bg-white p-6 border border-[#E6E0D6]">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
@@ -224,18 +240,18 @@ export default function CartPage() {
                       Complimentary Deluxe Samples
                     </h2>
                     <p className="text-xs text-[#6E675F]">
-                      Pilih hingga 2 sampel miniatur mewah secara gratis.
+                      Pilih hingga 2 sampel miniatur mewah gratis (dikelola dinamis dari database).
                     </p>
                   </div>
                 </div>
-                <span className="rounded-full bg-[#F7F1E3] px-3 py-1 text-xs font-bold text-[#C5A059]">
+                <span className="rounded-full bg-[#F7F1E3] px-3 py-1 text-xs font-bold text-[#C5A059] tabular-nums">
                   {selectedSamples.length} / 2 Dipilih
                 </span>
               </div>
 
               <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {COMPLIMENTARY_SAMPLES_CATALOG.map((smp) => {
-                  const fullLabel = `${smp.brand} — ${smp.name}`;
+                {samplesPool.map((smp) => {
+                  const fullLabel = `${smp.brand} — ${smp.name} (${smp.sizeLabel})`;
                   const active = selectedSamples.includes(fullLabel);
                   return (
                     <button
@@ -248,9 +264,12 @@ export default function CartPage() {
                           : 'bg-[#FAF8F5] text-[#1A1816] border-[#E6E0D6] hover:border-[#C5A059]'
                       }`}
                     >
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#C5A059]">
-                        {smp.brand}
-                      </p>
+                      <div className="flex items-center justify-between">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-[#C5A059]">
+                          {smp.brand}
+                        </p>
+                        <span className="text-[10px] opacity-70">{smp.sizeLabel}</span>
+                      </div>
                       <p className="mt-0.5 font-semibold">{smp.name}</p>
                     </button>
                   );
@@ -293,13 +312,11 @@ export default function CartPage() {
             </div>
           </div>
 
-          {/* Right Column: Voucher & Summary */}
           <div className="lg:col-span-4 rounded-[28px] bg-white p-6 border border-[#E6E0D6] space-y-5 lg:sticky lg:top-24">
             <h2 className="font-serif text-2xl font-semibold text-[#1A1816]">
               Ringkasan Pesanan
             </h2>
 
-            {/* Voucher Promo Box */}
             <div className="rounded-2xl bg-[#FAF8F5] p-4 border border-[#E6E0D6] space-y-2.5">
               <div className="flex items-center gap-1.5 text-xs font-bold text-[#1A1816]">
                 <BrandIcon name="storefront/voucher" size={16} />
@@ -349,13 +366,13 @@ export default function CartPage() {
               )}
             </div>
 
-            <div className="space-y-2.5 text-xs border-t border-[#E6E0D6] pt-4">
+            <div className="space-y-2.5 text-xs border-t border-[#E6E0D6] pt-4 tabular-nums">
               <div className="flex justify-between text-[#6E675F]">
                 <span>Subtotal Produk</span>
                 <span className="font-semibold text-[#1A1816]">{formatPrice(subtotal)}</span>
               </div>
               <div className="flex justify-between text-[#6E675F]">
-                <span>Estimasi Asuransi Pengiriman (0.2%)</span>
+                <span>Asuransi Pengiriman ({(insuranceRate * 100).toFixed(2)}%)</span>
                 <span className="font-semibold text-[#1A1816]">
                   {formatPrice(mandatoryInsurance)}
                 </span>

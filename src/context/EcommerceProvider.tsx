@@ -3,9 +3,21 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { SessionProvider, useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import type { CartItemDTO, CurrencyCode, OrderDTO, UserRole } from '@/types/ecommerce';
+import type {
+  CartItemDTO,
+  CurrencyCode,
+  OrderDTO,
+  ProductDTO,
+  StoreSettingsDTO,
+  UserRole,
+} from '@/types/ecommerce';
 
-const USD_EXCHANGE_RATE = 15800;
+const DEFAULT_RATES: Record<CurrencyCode, number> = {
+  IDR: 1,
+  USD: 15800,
+  SGD: 11800,
+  EUR: 17100,
+};
 
 export interface AppNotification {
   id: string;
@@ -20,15 +32,27 @@ interface EcommerceContextValue {
   currency: CurrencyCode;
   setCurrency: (c: CurrencyCode) => void;
   formatPrice: (priceIdr: number) => string;
+  storeSettings: StoreSettingsDTO | null;
   user: { id: string; name: string; email: string; role: UserRole } | null;
   isAuthenticated: boolean;
   cartItems: CartItemDTO[];
   cartCount: number;
+  cartSubtotalIdr: number;
+  isCartDrawerOpen: boolean;
+  setIsCartDrawerOpen: (v: boolean) => void;
+  isSearchOpen: boolean;
+  setIsSearchOpen: (v: boolean) => void;
+  compareProducts: ProductDTO[];
+  toggleCompareProduct: (product: ProductDTO) => void;
+  clearCompareProducts: () => void;
+  isCompareOpen: boolean;
+  setIsCompareOpen: (v: boolean) => void;
   refreshCart: () => Promise<void>;
   addToCartGuarded: (
     variantId: string,
     quantity: number,
-    callbackPath: string
+    callbackPath: string,
+    engravingText?: string | null
   ) => Promise<{ ok: boolean; error?: string }>;
   updateCartQty: (
     variantId: string,
@@ -37,7 +61,8 @@ interface EcommerceContextValue {
   buyNowGuarded: (
     variantId: string,
     quantity: number,
-    callbackPath: string
+    callbackPath: string,
+    engravingText?: string | null
   ) => Promise<void>;
   wishlistIds: string[];
   toggleWishlistGuarded: (productId: string, callbackPath: string) => Promise<void>;
@@ -56,7 +81,12 @@ function EcommerceInnerProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
 
   const [currency, setCurrencyState] = useState<CurrencyCode>('IDR');
+  const [storeSettings, setStoreSettings] = useState<StoreSettingsDTO | null>(null);
   const [cartItems, setCartItems] = useState<CartItemDTO[]>([]);
+  const [isCartDrawerOpen, setIsCartDrawerOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [compareProducts, setCompareProducts] = useState<ProductDTO[]>([]);
+  const [isCompareOpen, setIsCompareOpen] = useState(false);
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
   const [recentlyViewedSlugs, setRecentlyViewedSlugs] = useState<string[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
@@ -86,10 +116,19 @@ function EcommerceInnerProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     try {
       const savedCurr = localStorage.getItem('leclat_currency') as CurrencyCode | null;
-      if (savedCurr === 'IDR' || savedCurr === 'USD') setCurrencyState(savedCurr);
+      if (savedCurr && ['IDR', 'USD', 'SGD', 'EUR'].includes(savedCurr)) {
+        setCurrencyState(savedCurr);
+      }
       const savedRecent = localStorage.getItem('leclat_recent_slugs');
       if (savedRecent) setRecentlyViewedSlugs(JSON.parse(savedRecent));
     } catch {}
+
+    fetch('/api/settings', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d: { settings?: StoreSettingsDTO }) => {
+        if (d.settings) setStoreSettings(d.settings);
+      })
+      .catch(() => {});
   }, []);
 
   const setCurrency = (c: CurrencyCode) => {
@@ -101,13 +140,22 @@ function EcommerceInnerProvider({ children }: { children: React.ReactNode }) {
 
   const formatPrice = useCallback(
     (priceIdr: number) => {
+      const rates = storeSettings?.currencyRates ?? DEFAULT_RATES;
       if (currency === 'USD') {
-        const usd = priceIdr / USD_EXCHANGE_RATE;
-        return '$' + usd.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+        const val = priceIdr / (rates.USD || 15800);
+        return '$' + val.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
       }
-      return 'Rp ' + priceIdr.toLocaleString('id-ID');
+      if (currency === 'SGD') {
+        const val = priceIdr / (rates.SGD || 11800);
+        return 'S$' + val.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+      }
+      if (currency === 'EUR') {
+        const val = priceIdr / (rates.EUR || 17100);
+        return '€' + val.toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+      }
+      return 'Rp ' + Math.round(priceIdr).toLocaleString('id-ID');
     },
-    [currency]
+    [currency, storeSettings]
   );
 
   const refreshCart = useCallback(async () => {
@@ -166,7 +214,7 @@ function EcommerceInnerProvider({ children }: { children: React.ReactNode }) {
               message: latestLog.message,
               href: `/orders/${ord.orderNumber}/track`,
               timestamp: latestLog.timestamp,
-              unread: ord.orderStatus !== 'DELIVERED',
+              unread: ord.orderStatus !== 'DELIVERED' && ord.orderStatus !== 'CANCELLED',
             });
           }
         }
@@ -187,11 +235,11 @@ function EcommerceInnerProvider({ children }: { children: React.ReactNode }) {
     }
   }, [status, refreshCart, refreshWishlist, refreshNotifications]);
 
-  // Mandatory Login Gate (PRD Section 2.2)
   const addToCartGuarded = async (
     variantId: string,
     quantity: number,
-    callbackPath: string
+    callbackPath: string,
+    engravingText?: string | null
   ): Promise<{ ok: boolean; error?: string }> => {
     if (status !== 'authenticated') {
       router.push(`/login?callbackUrl=${encodeURIComponent(callbackPath)}`);
@@ -200,7 +248,12 @@ function EcommerceInnerProvider({ children }: { children: React.ReactNode }) {
     const res = await fetch('/api/cart', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ variantId, quantity, mode: 'add' }),
+      body: JSON.stringify({
+        variantId,
+        quantity,
+        mode: 'add',
+        engravingText: engravingText?.trim() || undefined,
+      }),
     });
     const data = (await res.json()) as { items?: CartItemDTO[]; error?: string };
     if (!res.ok) {
@@ -208,7 +261,12 @@ function EcommerceInnerProvider({ children }: { children: React.ReactNode }) {
       return { ok: false, error: data.error };
     }
     setCartItems(data.items ?? []);
-    showToast('Produk berhasil ditambahkan ke Tas Belanja.');
+    setIsCartDrawerOpen(true);
+    showToast(
+      engravingText?.trim()
+        ? `Ditambahkan ke Tas Belanja dengan ukiran "${engravingText.trim().toUpperCase()}".`
+        : 'Produk berhasil ditambahkan ke Tas Belanja.'
+    );
     return { ok: true };
   };
 
@@ -233,14 +291,16 @@ function EcommerceInnerProvider({ children }: { children: React.ReactNode }) {
   const buyNowGuarded = async (
     variantId: string,
     quantity: number,
-    callbackPath: string
+    callbackPath: string,
+    engravingText?: string | null
   ) => {
     if (status !== 'authenticated') {
       router.push(`/login?callbackUrl=${encodeURIComponent(callbackPath)}`);
       return;
     }
-    const res = await addToCartGuarded(variantId, quantity, callbackPath);
+    const res = await addToCartGuarded(variantId, quantity, callbackPath, engravingText);
     if (res.ok) {
+      setIsCartDrawerOpen(false);
       router.push('/checkout');
     }
   };
@@ -266,6 +326,30 @@ function EcommerceInnerProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const toggleCompareProduct = useCallback(
+    (product: ProductDTO) => {
+      setCompareProducts((prev) => {
+        const exists = prev.some((p) => p.id === product.id);
+        if (exists) {
+          showToast(`${product.name} dihapus dari perbandingan.`);
+          return prev.filter((p) => p.id !== product.id);
+        }
+        if (prev.length >= 3) {
+          showToast('Maksimal 3 produk dapat dibandingkan sekaligus.');
+          return [...prev.slice(1), product];
+        }
+        showToast(`${product.name} ditambahkan ke tabel perbandingan.`);
+        return [...prev, product];
+      });
+    },
+    [showToast]
+  );
+
+  const clearCompareProducts = useCallback(() => {
+    setCompareProducts([]);
+    setIsCompareOpen(false);
+  }, []);
+
   const recordRecentlyViewed = useCallback((slug: string) => {
     setRecentlyViewedSlugs((prev) => {
       const next = [slug, ...prev.filter((s) => s !== slug)].slice(0, 6);
@@ -277,6 +361,10 @@ function EcommerceInnerProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const cartCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+  const cartSubtotalIdr = cartItems.reduce(
+    (sum, item) => sum + item.priceIdr * item.quantity,
+    0
+  );
 
   return (
     <EcommerceContext.Provider
@@ -284,10 +372,21 @@ function EcommerceInnerProvider({ children }: { children: React.ReactNode }) {
         currency,
         setCurrency,
         formatPrice,
+        storeSettings,
         user,
         isAuthenticated: Boolean(user),
         cartItems,
         cartCount,
+        cartSubtotalIdr,
+        isCartDrawerOpen,
+        setIsCartDrawerOpen,
+        isSearchOpen,
+        setIsSearchOpen,
+        compareProducts,
+        toggleCompareProduct,
+        clearCompareProducts,
+        isCompareOpen,
+        setIsCompareOpen,
         refreshCart,
         addToCartGuarded,
         updateCartQty,

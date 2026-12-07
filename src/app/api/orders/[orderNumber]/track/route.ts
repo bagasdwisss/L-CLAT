@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { advanceOrderTrackingStage, getOrderByNumber } from '@/lib/db-service';
+import { recordAdminAuditLog } from '@/lib/v4-db-ops';
 import { getSessionUser } from '@/lib/session-helper';
 import type { OrderStatus } from '@/types/ecommerce';
 
@@ -31,7 +32,6 @@ export async function POST(
   const existing = await getOrderByNumber(orderNumber);
   if (!existing) return NextResponse.json({ error: 'Pesanan tidak ditemukan.' }, { status: 404 });
 
-  // Allow ADMIN or the order's BUYER (for Portfolio Simulation control per PRD Section 5.5)
   if (user.role !== 'ADMIN' && existing.userId !== user.id) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
@@ -40,6 +40,8 @@ export async function POST(
     targetStatus?: OrderStatus;
     customMessage?: string;
     customLocation?: string;
+    customLat?: number;
+    customLng?: number;
   } = {};
   try {
     body = await req.json();
@@ -50,10 +52,24 @@ export async function POST(
     targetStatus: body.targetStatus,
     customMessage: body.customMessage,
     customLocation: body.customLocation,
+    customLat: typeof body.customLat === 'number' ? body.customLat : undefined,
+    customLng: typeof body.customLng === 'number' ? body.customLng : undefined,
   });
 
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: 400 });
   }
+
+  if (user.role === 'ADMIN') {
+    await recordAdminAuditLog({
+      actorId: user.id,
+      actorEmail: user.email,
+      action: 'TRACKING_UPDATE',
+      entity: 'Order',
+      entityId: orderNumber,
+      summary: `Memperbarui logistik ${orderNumber} → ${res.order.orderStatus} (${body.customLocation || 'Auto Waypoint'})`,
+    });
+  }
+
   return NextResponse.json({ order: res.order });
 }

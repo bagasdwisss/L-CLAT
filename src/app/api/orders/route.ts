@@ -4,6 +4,7 @@ import {
   createCheckoutOrder,
   listUserOrders,
 } from '@/lib/db-service';
+import { getStoreSettings } from '@/lib/v4-db-ops';
 import { getSessionUser } from '@/lib/session-helper';
 
 export async function GET() {
@@ -30,11 +31,15 @@ export async function POST(req: NextRequest) {
     selectedSamples: string[];
   };
 
+  const settings = await getStoreSettings();
+
   const res = await createCheckoutOrder({
     userId: user.id,
+    userEmail: user.email,
     addressId: body.addressId,
-    courierName: body.courierName || "L'ÉCLAT White-Glove Courier",
+    courierName: body.courierName || settings.couriers[0]?.name || "L'ÉCLAT White-Glove Courier",
     shippingCost: Number(body.shippingCost ?? 0),
+    insuranceRate: settings.insuranceRate,
     voucherCode: body.voucherCode,
     paymentMethod: body.paymentMethod || 'BCA Virtual Account',
     giftWrap: Boolean(body.giftWrap),

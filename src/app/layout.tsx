@@ -3,11 +3,15 @@ import './globals.css';
 import { EcommerceProvider } from '@/context/EcommerceProvider';
 import { Navbar } from '@/components/layout/Navbar';
 import { Footer } from '@/components/layout/Footer';
+import { ScrollProgressBar } from '@/components/ui/ScrollProgressBar';
+import { CartSlideOverDrawer } from '@/components/storefront/CartSlideOverDrawer';
+import { ProductCompareDrawer } from '@/components/storefront/ProductCompareDrawer';
+import { GlobalSearchCommandModal } from '@/components/storefront/GlobalSearchCommandModal';
 
 export const metadata: Metadata = {
   title: "L'ÉCLAT — Haute Skincare E-Commerce Atelier | SCBD Jakarta",
   description:
-    'Platform e-commerce ultra-luxury skincare dengan 72+ koleksi resmi BPOM dari 11 rumah mode dunia, pengiriman White-Glove dari District 8 SCBD Jakarta Selatan, dan pelacakan peta kurir real-time.',
+    'Platform e-commerce ultra-luxury skincare dengan 72+ koleksi resmi BPOM dari 11 rumah mode dunia, studio botol 3D 360° dengan ukiran monogram, AM/PM Ritual Builder, dan pelacakan kurir SCBD real-time.',
   icons: {
     icon: '/brand/logos/favicon.svg',
   },
@@ -36,9 +40,13 @@ export default function RootLayout({
       </head>
       <body className="flex min-h-dvh flex-col bg-[#FAF8F5] text-[#1A1816] antialiased">
         <EcommerceProvider>
+          <ScrollProgressBar />
           <Navbar />
           <main className="flex-1">{children}</main>
           <Footer />
+          <CartSlideOverDrawer />
+          <ProductCompareDrawer />
+          <GlobalSearchCommandModal />
         </EcommerceProvider>
       </body>
     </html>

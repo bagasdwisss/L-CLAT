@@ -19,16 +19,23 @@ export async function POST(req: NextRequest) {
     variantId?: string;
     quantity?: number;
     mode?: 'add' | 'set';
+    engravingText?: string | null;
   };
   if (!body.variantId) {
     return NextResponse.json({ error: 'Variant ID wajib diisi.' }, { status: 400 });
   }
 
+  const cleanEngraving =
+    typeof body.engravingText === 'string'
+      ? body.engravingText.trim().slice(0, 12).toUpperCase() || null
+      : body.engravingText;
+
   const res = await mutateCartItem(
     user.id,
     body.variantId,
     Number(body.quantity ?? 1),
-    body.mode ?? 'add'
+    body.mode ?? 'add',
+    cleanEngraving
   );
 
   if (!res.ok) {

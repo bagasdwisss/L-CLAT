@@ -2,26 +2,29 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { signOut } from 'next-auth/react';
 import { Bell, ChevronDown, LogOut, Menu, X } from 'lucide-react';
 import { BrandIcon, BrandLogo } from '@/components/ui/BrandAssets';
 import { useEcommerce } from '@/context/EcommerceProvider';
+import type { CurrencyCode } from '@/types/ecommerce';
+
+const CURRENCIES: CurrencyCode[] = ['IDR', 'USD', 'SGD', 'EUR'];
 
 export function Navbar() {
   const pathname = usePathname();
-  const router = useRouter();
   const {
     currency,
     setCurrency,
+    storeSettings,
     user,
     cartCount,
+    setIsCartDrawerOpen,
+    setIsSearchOpen,
     wishlistIds,
     notifications,
   } = useEcommerce();
 
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [quickQuery, setQuickQuery] = useState('');
   const [notifOpen, setNotifOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -30,24 +33,26 @@ export function Navbar() {
 
   const unreadCount = notifications.filter((n) => n.unread).length;
 
-  const handleQuickSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = quickQuery.trim();
-    setSearchOpen(false);
-    router.push(q ? `/catalog?search=${encodeURIComponent(q)}` : '/catalog');
-  };
-
   const navLinks = [
     { href: '/', label: 'Atelier', active: pathname === '/' },
     { href: '/catalog', label: 'Koleksi', active: pathname.startsWith('/catalog') },
+    { href: '/ritual', label: 'Ritual', active: pathname === '/ritual' },
+    { href: '/appointments', label: 'Janji SCBD', active: pathname === '/appointments' },
     { href: '/verify', label: 'Keaslian', active: pathname === '/verify' },
   ];
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-[#FAF8F5]/90 backdrop-blur-xl border-b border-[#E6E0D6]/85 transition-all no-print">
+    <header className="sticky top-0 z-40 w-full bg-[#FAF8F5]/92 backdrop-blur-xl border-b border-[#E6E0D6]/85 transition-all no-print">
+      {/* Dynamic Announcement Bar — ONLY shown if explicitly enabled by Admin CMS (default: false) */}
+      {storeSettings?.showAnnouncement && storeSettings.announcementText?.trim() && (
+        <div className="bg-[#1A1816] px-4 py-1.5 text-center text-[10px] font-semibold uppercase tracking-[0.2em] text-[#C5A059]">
+          {storeSettings.announcementText}
+        </div>
+      )}
+
       <div className="mx-auto grid h-[76px] max-w-7xl grid-cols-3 items-center px-4 sm:px-6 lg:px-8">
         {/* LEFT ZONE: Editorial Minimalist Navigation */}
-        <div className="flex items-center gap-4 lg:gap-7">
+        <div className="flex items-center gap-3 lg:gap-5">
           <button
             type="button"
             onClick={() => setMobileMenuOpen((v) => !v)}
@@ -57,15 +62,12 @@ export function Navbar() {
             {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
 
-          <nav
-            aria-label="Main navigation"
-            className="hidden lg:flex items-center gap-7"
-          >
+          <nav aria-label="Main navigation" className="hidden lg:flex items-center gap-5">
             {navLinks.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`relative py-1 text-[11px] font-semibold uppercase tracking-[0.2em] transition-colors ${
+                className={`relative py-1 text-[10.5px] font-semibold uppercase tracking-[0.17em] whitespace-nowrap transition-colors ${
                   item.active
                     ? 'text-[#1A1816]'
                     : 'text-[#6E675F] hover:text-[#1A1816]'
@@ -83,7 +85,7 @@ export function Navbar() {
             {user?.role === 'ADMIN' && (
               <Link
                 href="/admin/dashboard"
-                className="rounded-full bg-[#1A1816] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[#C5A059] border border-[#C5A059]/60 transition hover:bg-[#2C2824]"
+                className="rounded-full bg-[#1A1816] px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[0.15em] text-[#C5A059] border border-[#C5A059]/60 transition hover:bg-[#2C2824]"
               >
                 Admin
               </Link>
@@ -102,46 +104,32 @@ export function Navbar() {
         </div>
 
         {/* RIGHT ZONE: Serene Utility Actions */}
-        <div className="flex items-center justify-end gap-1.5 sm:gap-2.5">
-          {/* Clean Typography Currency Switcher */}
-          <div
-            role="group"
-            aria-label="Currency selector"
-            className="hidden md:inline-flex items-center gap-1.5 pr-2 mr-1 border-r border-[#E6E0D6] text-[11px] tracking-[0.14em]"
+        <div className="flex items-center justify-end gap-1.5 sm:gap-2">
+          {/* 4-Currency Dynamic Switcher */}
+          <select
+            aria-label="Pilih Mata Uang"
+            value={currency}
+            onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
+            className="hidden md:inline-block rounded-full bg-transparent px-2 py-1 text-[11px] font-bold tracking-[0.12em] text-[#1A1816] border border-transparent hover:border-[#E6E0D6] focus:outline-none cursor-pointer"
           >
-            <button
-              type="button"
-              onClick={() => setCurrency('IDR')}
-              className={`transition ${
-                currency === 'IDR'
-                  ? 'font-bold text-[#1A1816] underline decoration-[#C5A059] underline-offset-4'
-                  : 'text-[#6E675F] hover:text-[#1A1816]'
-              }`}
-            >
-              IDR
-            </button>
-            <span className="text-[#E6E0D6]">/</span>
-            <button
-              type="button"
-              onClick={() => setCurrency('USD')}
-              className={`transition ${
-                currency === 'USD'
-                  ? 'font-bold text-[#1A1816] underline decoration-[#C5A059] underline-offset-4'
-                  : 'text-[#6E675F] hover:text-[#1A1816]'
-              }`}
-            >
-              USD
-            </button>
-          </div>
+            {CURRENCIES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
 
-          {/* Inline Search Trigger */}
+          {/* Global INCI Search Trigger (Cmd/Ctrl + K) */}
           <button
             type="button"
-            onClick={() => setSearchOpen((v) => !v)}
-            aria-label="Cari produk"
-            className="flex h-9 w-9 items-center justify-center rounded-full text-[#1A1816] transition hover:bg-white hover:shadow-xs"
+            onClick={() => setIsSearchOpen(true)}
+            aria-label="Cari produk atau bahan aktif INCI (Ctrl+K)"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-[#1A1816] transition hover:bg-white hover:shadow-xs border border-transparent hover:border-[#E6E0D6]"
           >
-            <BrandIcon name="storefront/search" size={17} />
+            <BrandIcon name="storefront/search" size={16} />
+            <kbd className="hidden xl:inline-block rounded bg-white/80 px-1.5 py-0.5 text-[9px] font-bold text-[#6E675F] border border-[#E6E0D6]">
+              ⌘K
+            </kbd>
           </button>
 
           {/* Notification Center (Signed-in Users) */}
@@ -214,15 +202,16 @@ export function Navbar() {
             )}
           </Link>
 
-          {/* Luxury Bag Pill */}
-          <Link
-            href="/cart"
-            aria-label="Tas Belanja"
+          {/* Luxury Bag Pill -> Opens Slide-Over Drawer */}
+          <button
+            type="button"
+            onClick={() => setIsCartDrawerOpen(true)}
+            aria-label="Buka Tas Belanja"
             className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#1A1816] px-3.5 text-[11px] font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#2C2824]"
           >
             <BrandIcon name="storefront/luxury-bag" size={15} className="invert" />
-            <span>{cartCount}</span>
-          </Link>
+            <span className="tabular-nums">{cartCount}</span>
+          </button>
 
           {/* Account Menu / Login CTA */}
           {user ? (
@@ -236,7 +225,7 @@ export function Navbar() {
                 className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-3 text-[11px] font-semibold text-[#1A1816] border border-[#E6E0D6] transition hover:border-[#C5A059]"
               >
                 <BrandIcon name="storefront/user" size={15} />
-                <span className="hidden xl:inline max-w-[82px] truncate">
+                <span className="hidden xl:inline max-w-[78px] truncate">
                   {user.name.split(' ')[0]}
                 </span>
                 <ChevronDown className="h-3 w-3 text-[#6E675F]" />
@@ -259,7 +248,7 @@ export function Navbar() {
                         onClick={() => setUserMenuOpen(false)}
                         className="block rounded-xl px-3 py-2 font-bold text-[#1A1816] hover:bg-[#FAF8F5]"
                       >
-                        Admin Atelier Dashboard
+                        Admin Atelier OS
                       </Link>
                     )}
                     <Link
@@ -268,6 +257,13 @@ export function Navbar() {
                       className="block rounded-xl px-3 py-2 font-medium text-[#1A1816] hover:bg-[#FAF8F5]"
                     >
                       Pesanan &amp; Live Tracking
+                    </Link>
+                    <Link
+                      href="/appointments"
+                      onClick={() => setUserMenuOpen(false)}
+                      className="block rounded-xl px-3 py-2 font-medium text-[#1A1816] hover:bg-[#FAF8F5]"
+                    >
+                      Janji Konsultasi SCBD
                     </Link>
                     <Link
                       href="/account/profile"
@@ -308,40 +304,6 @@ export function Navbar() {
         </div>
       </div>
 
-      {/* Expandable Editorial Quick Search Bar */}
-      {searchOpen && (
-        <div className="border-t border-[#E6E0D6] bg-white/95 px-4 py-3 backdrop-blur-md">
-          <form
-            onSubmit={handleQuickSearch}
-            className="mx-auto flex max-w-2xl items-center gap-2"
-          >
-            <BrandIcon name="storefront/search" size={16} />
-            <input
-              type="search"
-              autoFocus
-              value={quickQuery}
-              onChange={(e) => setQuickQuery(e.target.value)}
-              placeholder="Cari La Mer, La Prairie, Dior Prestige, serum, atau bahan aktif..."
-              className="flex-1 bg-transparent py-1 text-xs text-[#1A1816] placeholder:text-[#6E675F] focus:outline-none"
-            />
-            <button
-              type="submit"
-              className="rounded-full bg-[#1A1816] px-4 py-1.5 text-[11px] font-semibold text-[#FAF8F5]"
-            >
-              Cari
-            </button>
-            <button
-              type="button"
-              onClick={() => setSearchOpen(false)}
-              aria-label="Tutup pencarian"
-              className="p-1 text-[#6E675F] hover:text-[#1A1816]"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </form>
-        </div>
-      )}
-
       {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
         <div className="lg:hidden border-t border-[#E6E0D6] bg-[#FAF8F5] px-5 py-5 space-y-3 text-xs font-semibold">
@@ -350,21 +312,20 @@ export function Navbar() {
               Mata Uang
             </span>
             <div className="inline-flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setCurrency('IDR')}
-                className={currency === 'IDR' ? 'font-bold text-[#1A1816] underline decoration-[#C5A059]' : 'text-[#6E675F]'}
-              >
-                IDR
-              </button>
-              <span className="text-[#E6E0D6]">/</span>
-              <button
-                type="button"
-                onClick={() => setCurrency('USD')}
-                className={currency === 'USD' ? 'font-bold text-[#1A1816] underline decoration-[#C5A059]' : 'text-[#6E675F]'}
-              >
-                USD
-              </button>
+              {CURRENCIES.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setCurrency(c)}
+                  className={
+                    currency === c
+                      ? 'font-bold text-[#1A1816] underline decoration-[#C5A059]'
+                      : 'text-[#6E675F]'
+                  }
+                >
+                  {c}
+                </button>
+              ))}
             </div>
           </div>
 

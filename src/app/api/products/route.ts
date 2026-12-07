@@ -5,6 +5,7 @@ import {
   queryCatalogProducts,
   UpsertProductPayload,
 } from '@/lib/db-service';
+import { recordAdminAuditLog } from '@/lib/v4-db-ops';
 import { getSessionUser } from '@/lib/session-helper';
 
 export async function GET(req: NextRequest) {
@@ -56,6 +57,15 @@ export async function POST(req: NextRequest) {
       );
     }
     const product = await adminUpsertProduct(body);
+    await recordAdminAuditLog({
+      actorId: user.id,
+      actorEmail: user.email,
+      action: body.id ? 'UPDATE' : 'CREATE',
+      entity: 'Product',
+      entityId: product.id,
+      summary: `${body.id ? 'Memperbarui' : 'Menambah'} produk "${product.name}" (3D Studio & Full INCI aktif)`,
+      after: { name: product.name, category: product.category, variants: product.variants.length },
+    });
     return NextResponse.json({ product });
   } catch (err) {
     return NextResponse.json(

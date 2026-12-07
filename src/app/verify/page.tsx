@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { AlertCircle, ArrowUpRight, CheckCircle2 } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
+import { AlertCircle, ArrowUpRight, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { BrandIcon } from '@/components/ui/BrandAssets';
 
 interface VerifyResponse {
@@ -10,6 +11,14 @@ interface VerifyResponse {
   code?: string;
   sampleSkus?: string[];
   message?: string;
+  batchFreshness?: {
+    batchCode: string;
+    manufacturedAt: string;
+    expiresAt: string;
+    daysToExpiry: number;
+    vaultLocation: string;
+    status: 'FRESH' | 'EXPIRING_SOON' | 'EXPIRED';
+  } | null;
   product?: {
     name: string;
     slug: string;
@@ -26,8 +35,11 @@ interface VerifyResponse {
   };
 }
 
-export default function VerifyBatchPage() {
-  const [inputCode, setInputCode] = useState('');
+function VerifyBatchInner() {
+  const sp = useSearchParams();
+  const initialCode = sp.get('code') ?? '';
+
+  const [inputCode, setInputCode] = useState(initialCode);
   const [samples, setSamples] = useState<string[]>([]);
   const [result, setResult] = useState<VerifyResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -49,6 +61,10 @@ export default function VerifyBatchPage() {
   }, []);
 
   useEffect(() => {
+    if (initialCode) {
+      runVerification(initialCode);
+      return;
+    }
     fetch('/api/verify', { cache: 'no-store' })
       .then((r) => r.json())
       .then((d: VerifyResponse) => {
@@ -59,7 +75,7 @@ export default function VerifyBatchPage() {
         }
       })
       .catch(() => {});
-  }, [runVerification]);
+  }, [initialCode, runVerification]);
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-14 sm:px-6">
@@ -70,7 +86,7 @@ export default function VerifyBatchPage() {
           </div>
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#C5A059]">
-              Live Database Provenance Check
+              Live Database Provenance &amp; Freshness Check
             </p>
             <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-[#1A1816]">
               Verifikasi Keaslian SKU, BPOM &amp; Batch
@@ -79,7 +95,7 @@ export default function VerifyBatchPage() {
         </div>
 
         <p className="mt-3 text-xs sm:text-sm text-[#6E675F]">
-          Masukkan kode <strong>SKU Varian</strong>, <strong>Nomor BPOM NA</strong>, atau kode <em>batch</em> produk untuk memverifikasi keasliannya secara langsung ke database aktif L&apos;ÉCLAT.
+          Masukkan kode <strong>Batch Produksi</strong>, <strong>SKU Varian</strong>, atau <strong>Nomor BPOM NA</strong> untuk memeriksa keaslian dan status kesegaran produk (Expiry Ledger) secara langsung ke database L&apos;ÉCLAT.
         </p>
 
         <form
@@ -93,8 +109,8 @@ export default function VerifyBatchPage() {
             type="text"
             value={inputCode}
             onChange={(e) => setInputCode(e.target.value)}
-            placeholder="Contoh: LM-001-V1 atau NA26240100101"
-            aria-label="Kode SKU atau BPOM"
+            placeholder="Contoh: LM-001-V1-B26 atau NA26240100101"
+            aria-label="Kode Batch, SKU atau BPOM"
             className="flex-1 rounded-full bg-[#FAF8F5] px-5 py-3 text-xs font-bold uppercase tracking-widest text-[#1A1816] border border-[#E6E0D6] focus:border-[#C5A059] focus:outline-none"
           />
           <button
@@ -108,7 +124,7 @@ export default function VerifyBatchPage() {
 
         {samples.length > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
-            <span className="text-[#6E675F]">SKU Aktif di Database:</span>
+            <span className="text-[#6E675F]">Kode Batch &amp; SKU Aktif:</span>
             {samples.map((s) => (
               <button
                 key={s}
@@ -153,6 +169,40 @@ export default function VerifyBatchPage() {
                   </Link>
                 </div>
 
+                {/* Live Batch Freshness Banner */}
+                {result.batchFreshness && (
+                  <div
+                    className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl p-4 text-xs border ${
+                      result.batchFreshness.status === 'FRESH'
+                        ? 'bg-[#ECF4EF] border-[#265C3E]/30 text-[#265C3E]'
+                        : result.batchFreshness.status === 'EXPIRING_SOON'
+                          ? 'bg-[#FDF4E7] border-[#A35C14]/35 text-[#A35C14]'
+                          : 'bg-[#FCECEC] border-[#8E2323]/35 text-[#8E2323]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <ShieldCheck className="h-4 w-4 shrink-0" />
+                      <div>
+                        <p className="font-bold">
+                          Status Kesegaran Batch {result.batchFreshness.batchCode}:{' '}
+                          {result.batchFreshness.status === 'FRESH'
+                            ? 'SANGAT SEGAR (FRESH VAULT)'
+                            : result.batchFreshness.status === 'EXPIRING_SOON'
+                              ? 'MENDEKATI KADALUARSA (< 90 HARI)'
+                              : 'KADALUARSA'}
+                        </p>
+                        <p className="text-[11px] opacity-90">
+                          Produksi: {result.batchFreshness.manufacturedAt} • Kadaluarsa:{' '}
+                          {result.batchFreshness.expiresAt} • Lokasi: {result.batchFreshness.vaultLocation}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="tabular-nums rounded-full bg-white/80 px-3 py-1 font-bold">
+                      Sisa {result.batchFreshness.daysToExpiry} Hari
+                    </span>
+                  </div>
+                )}
+
                 <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div className="rounded-2xl bg-white p-3.5 border border-[#E6E0D6]">
                     <dt className="text-[10px] uppercase tracking-wider text-[#6E675F]">
@@ -182,7 +232,7 @@ export default function VerifyBatchPage() {
                     <dt className="text-[10px] uppercase tracking-wider text-[#265C3E]">
                       Shelf-Life &amp; Ketersediaan
                     </dt>
-                    <dd className="mt-1 font-bold text-[#265C3E]">
+                    <dd className="mt-1 font-bold text-[#265C3E] tabular-nums">
                       {result.product.expiryDate} • Stok: {result.product.stock} unit
                     </dd>
                   </div>
@@ -198,5 +248,19 @@ export default function VerifyBatchPage() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function VerifyBatchPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-3xl px-4 py-14">
+          <div className="h-96 rounded-[28px] shimmer-sand" />
+        </div>
+      }
+    >
+      <VerifyBatchInner />
+    </Suspense>
   );
 }

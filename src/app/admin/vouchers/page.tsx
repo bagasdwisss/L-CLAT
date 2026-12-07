@@ -13,6 +13,7 @@ export default function AdminVouchersPage() {
   const [discountValue, setDiscountValue] = useState(10);
   const [minPurchase, setMinPurchase] = useState(2500000);
   const [maxDiscount, setMaxDiscount] = useState(1500000);
+  const [targetEmail, setTargetEmail] = useState('');
   const [expiresAt, setExpiresAt] = useState('2027-12-31');
 
   const loadVouchers = useCallback(async () => {
@@ -38,12 +39,14 @@ export default function AdminVouchersPage() {
         discountValue,
         minPurchase,
         maxDiscount: discountType === 'PERCENTAGE' ? maxDiscount : discountValue,
+        targetEmail: targetEmail.trim() || null,
         isActive: true,
         expiresAt: new Date(expiresAt).toISOString(),
       }),
     });
     if (res.ok) {
       setCode('');
+      setTargetEmail('');
       showToast('Kode voucher baru berhasil disimpan.');
       loadVouchers();
     }
@@ -124,6 +127,13 @@ export default function AdminVouchersPage() {
             onChange={(e) => setExpiresAt(e.target.value)}
             className="rounded-xl bg-[#FAF8F5] px-3.5 py-2.5 border border-[#E6E0D6]"
           />
+          <input
+            type="email"
+            value={targetEmail}
+            onChange={(e) => setTargetEmail(e.target.value)}
+            placeholder="Email VIP (Opsional)"
+            className="rounded-xl bg-[#FAF8F5] px-3.5 py-2.5 text-[#1A1816] border border-[#E6E0D6]"
+          />
           <button
             type="submit"
             className="rounded-full bg-[#1A1816] px-4 py-2.5 font-bold text-[#C5A059]"
@@ -165,6 +175,11 @@ export default function AdminVouchersPage() {
               <p className="mt-1 text-[#6E675F]">
                 Min. Belanja: Rp {v.minPurchase.toLocaleString('id-ID')}
               </p>
+              {v.targetEmail && (
+                <p className="mt-1 font-mono text-[10px] font-bold text-[#265C3E]">
+                  Khusus VIP: {v.targetEmail}
+                </p>
+              )}
             </div>
 
             <div className="flex items-center justify-between border-t border-[#FAF8F5] pt-2.5">

@@ -4,6 +4,7 @@ import {
   adminUpsertVoucher,
   listVouchers,
 } from '@/lib/db-service';
+import { recordAdminAuditLog } from '@/lib/v4-db-ops';
 import { getSessionUser } from '@/lib/session-helper';
 import type { DiscountType } from '@/types/ecommerce';
 
@@ -25,6 +26,7 @@ export async function POST(req: NextRequest) {
     discountValue: number;
     minPurchase: number;
     maxDiscount?: number | null;
+    targetEmail?: string | null;
     isActive: boolean;
     expiresAt: string;
   };
@@ -34,6 +36,15 @@ export async function POST(req: NextRequest) {
   }
 
   const voucher = await adminUpsertVoucher(body);
+  await recordAdminAuditLog({
+    actorId: user.id,
+    actorEmail: user.email,
+    action: body.id ? 'UPDATE' : 'CREATE',
+    entity: 'Voucher',
+    entityId: voucher.id,
+    summary: `Mengelola voucher ${voucher.code}${voucher.targetEmail ? ` (VIP: ${voucher.targetEmail})` : ''}`,
+    after: voucher,
+  });
   return NextResponse.json({ voucher });
 }
 
@@ -45,5 +56,13 @@ export async function DELETE(req: NextRequest) {
   const id = req.nextUrl.searchParams.get('id');
   if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 });
   await adminDeleteVoucher(id);
+  await recordAdminAuditLog({
+    actorId: user.id,
+    actorEmail: user.email,
+    action: 'DELETE',
+    entity: 'Voucher',
+    entityId: id,
+    summary: `Menghapus voucher #${id}`,
+  });
   return NextResponse.json({ ok: true });
 }

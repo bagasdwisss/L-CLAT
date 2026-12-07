@@ -45,6 +45,43 @@ body {
   overflow-x: hidden;
 }
 
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Warm Sand Shimmer Skeleton (Quiet Luxury — never cold gray) */
+@keyframes shimmerSand {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.shimmer-sand {
+  background: linear-gradient(90deg, #F4F0EA 25%, #FAF8F5 50%, #F4F0EA 75%);
+  background-size: 200% 100%;
+  animation: shimmerSand 1.8s ease-in-out infinite;
+}
+
+/* Obsidian Atelier Admin Dark Theme overrides */
+[data-admin-theme="obsidian"] {
+  background-color: #121110;
+  color: #F4F0EA;
+}
+
+[data-admin-theme="obsidian"] .admin-surface {
+  background-color: #1B1917 !important;
+  border-color: #2E2A26 !important;
+  color: #F4F0EA !important;
+}
+
+[data-admin-theme="obsidian"] .admin-subsurface {
+  background-color: #141312 !important;
+  border-color: #2E2A26 !important;
+}
+
 .glass-nav {
   background: rgba(250, 248, 245, 0.88);
   backdrop-filter: blur(16px);
@@ -60,7 +97,6 @@ body {
   scrollbar-width: none;
 }
 
-/* Leaflet map luxury polish */
 .leaflet-container {
   font-family: "Plus Jakarta Sans", system-ui, sans-serif !important;
   background: #F4F0EA !important;

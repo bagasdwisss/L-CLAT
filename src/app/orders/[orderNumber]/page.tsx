@@ -202,6 +202,11 @@ export default function OrderDetailInvoicePage() {
                       {item.brandName} — {item.productName}
                     </p>
                     <p className="text-[11px] text-[#6E675F]">Ukuran: {item.sizeLabel}</p>
+                    {item.engravingText && (
+                      <p className="mt-0.5 text-[10px] font-bold text-[#C5A059]">
+                        ✦ Bespoke 3D Gold Engraving: {item.engravingText}
+                      </p>
+                    )}
                   </td>
                   <td className="py-3.5 text-center font-semibold">{item.quantity}</td>
                   <td className="py-3.5 text-right">{formatPrice(item.priceAtPurchase)}</td>

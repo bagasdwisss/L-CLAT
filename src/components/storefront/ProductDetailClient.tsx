@@ -10,8 +10,10 @@ import {
   Copy,
   Minus,
   Plus,
+  Scale,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Star,
 } from 'lucide-react';
 import { BrandIcon } from '@/components/ui/BrandAssets';
@@ -32,13 +34,21 @@ const LuxuryProduct3DShowcase = dynamic(
       <div
         role="status"
         aria-busy="true"
-        className="flex h-[510px] w-full items-center justify-center rounded-[28px] bg-[#F4F0EA] animate-pulse border border-[#E6E0D6] font-serif text-lg text-[#6E675F]"
+        className="flex h-[510px] w-full items-center justify-center rounded-[28px] shimmer-sand border border-[#E6E0D6] font-serif text-lg text-[#6E675F]"
       >
         Memuat Botol 3D 360° &amp; Label Atelier...
       </div>
     ),
   }
 );
+
+function getPricePerMlText(priceIdr: number, sizeLabel: string): string | null {
+  const match = sizeLabel.match(/(\d+(?:\.\d+)?)\s*(ml|g)/i);
+  if (!match) return null;
+  const vol = parseFloat(match[1]);
+  if (!vol || vol <= 0) return null;
+  return `Rp ${Math.round(priceIdr / vol).toLocaleString('id-ID')} / ${match[2].toLowerCase()}`;
+}
 
 export function ProductDetailClient({
   product,
@@ -53,6 +63,8 @@ export function ProductDetailClient({
     buyNowGuarded,
     wishlistIds,
     toggleWishlistGuarded,
+    compareProducts,
+    toggleCompareProduct,
     recordRecentlyViewed,
     showToast,
   } = useEcommerce();
@@ -61,6 +73,7 @@ export function ProductDetailClient({
     product.variants[0]?.id ?? ''
   );
   const [qty, setQty] = useState(1);
+  const [engravingText, setEngravingText] = useState('');
   const [activeTab, setActiveTab] = useState<'ingredients' | 'editorial' | 'reviews'>(
     'ingredients'
   );
@@ -68,13 +81,14 @@ export function ProductDetailClient({
 
   const dossier = useMemo(
     () =>
+      product.inciDossier ??
       getIngredientDossier({
         brandSlug: product.brandSlug,
         name: product.name,
         category: product.category,
         heroIngredient: product.heroIngredient,
       }),
-    [product.brandSlug, product.name, product.category, product.heroIngredient]
+    [product]
   );
 
   useEffect(() => {
@@ -84,7 +98,11 @@ export function ProductDetailClient({
   const activeVariant =
     product.variants.find((v) => v.id === selectedVariantId) ?? product.variants[0];
   const isWished = wishlistIds.includes(product.id);
+  const isCompared = compareProducts.some((p) => p.id === product.id);
   const callbackPath = `/product/${product.slug}`;
+  const pricePerMl = activeVariant
+    ? getPricePerMlText(activeVariant.priceIdr, activeVariant.sizeLabel)
+    : null;
 
   const handleCopyInci = async () => {
     try {
@@ -115,15 +133,16 @@ export function ProductDetailClient({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-        {/* Left: Sticky 3D 360° Realistic Bottle + Brand Label + 7 Textures + 5-Photo Gallery */}
+        {/* Left: Sticky 3D 360° Realistic Bottle + Live Gold Engraving + Tactile Lighting HUD */}
         <div className="lg:col-span-6 lg:sticky lg:top-24">
           <LuxuryProduct3DShowcase
             product={product}
             selectedSizeLabel={activeVariant?.sizeLabel ?? '50 ml'}
+            engravingText={engravingText}
           />
         </div>
 
-        {/* Right: Product Info, Dynamic Variants & Full INCI Ingredients Dossier */}
+        {/* Right: Product Info, Engraving, Price-per-ML, Variants & Full INCI Dossier */}
         <div className="lg:col-span-6 space-y-6">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -136,10 +155,22 @@ export function ProductDetailClient({
               <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-[#6E675F] border border-[#E6E0D6]">
                 {product.category} • {product.brandCountry}
               </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-xs font-bold text-[#1A1816] border border-[#E6E0D6]">
+              <span className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-xs font-bold text-[#1A1816] border border-[#E6E0D6] tabular-nums">
                 <Star className="h-3.5 w-3.5 fill-[#C5A059] text-[#C5A059]" />
                 {product.ratingAvg} ({product.reviewCount} Ulasan)
               </span>
+              <button
+                type="button"
+                onClick={() => toggleCompareProduct(product)}
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold border transition ${
+                  isCompared
+                    ? 'bg-[#C5A059] text-[#1A1816] border-[#1A1816]'
+                    : 'bg-white text-[#6E675F] border-[#E6E0D6] hover:border-[#C5A059] hover:text-[#1A1816]'
+                }`}
+              >
+                <Scale className="h-3.5 w-3.5" />
+                <span>{isCompared ? 'Dibandingkan' : 'Bandingkan'}</span>
+              </button>
             </div>
 
             <h1 className="mt-3 font-serif text-3xl sm:text-4xl font-semibold leading-tight text-[#1A1816]">
@@ -151,7 +182,6 @@ export function ProductDetailClient({
             </p>
           </div>
 
-          {/* Dynamic Price, Variant Selector & Mandatory Login Gate Actions */}
           {activeVariant && (
             <div className="rounded-[24px] bg-white p-5 border border-[#E6E0D6] space-y-4">
               <div className="flex items-baseline justify-between gap-4">
@@ -159,16 +189,23 @@ export function ProductDetailClient({
                   <p className="text-[11px] uppercase tracking-[0.14em] text-[#6E675F]">
                     Harga Resmi Atelier ({activeVariant.sizeLabel})
                   </p>
-                  <p className="mt-0.5 text-2xl sm:text-3xl font-bold text-[#1A1816]">
-                    {formatPrice(activeVariant.priceIdr)}
-                  </p>
+                  <div className="mt-0.5 flex flex-wrap items-baseline gap-2.5">
+                    <p className="tabular-nums text-2xl sm:text-3xl font-bold text-[#1A1816]">
+                      {formatPrice(activeVariant.priceIdr)}
+                    </p>
+                    {pricePerMl && (
+                      <span className="tabular-nums rounded-full bg-[#F7F1E3] px-2.5 py-0.5 text-[11px] font-bold text-[#A37B35]">
+                        {pricePerMl}
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <div className="text-right text-xs">
                   <p className="font-mono text-[11px] text-[#6E675F]">
                     SKU: <strong>{activeVariant.sku}</strong>
                   </p>
                   <p
-                    className={`mt-0.5 font-bold ${
+                    className={`mt-0.5 font-bold tabular-nums ${
                       activeVariant.stock > 5
                         ? 'text-[#265C3E]'
                         : activeVariant.stock > 0
@@ -198,7 +235,7 @@ export function ProductDetailClient({
                           setSelectedVariantId(v.id);
                           setQty(1);
                         }}
-                        className={`rounded-full px-4 py-2 text-xs font-semibold transition border ${
+                        className={`rounded-full px-4 py-2 text-xs font-semibold transition border tabular-nums ${
                           selected
                             ? 'bg-[#1A1816] text-[#FAF8F5] border-[#1A1816]'
                             : 'bg-[#FAF8F5] text-[#1A1816] border-[#E6E0D6] hover:border-[#C5A059]'
@@ -211,7 +248,32 @@ export function ProductDetailClient({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3 pt-2">
+              {/* Bespoke 3D Bottle Engraving (Live Gold Monogram Preview on 3D Vessel) */}
+              <div className="rounded-2xl bg-[#FAF8F5] p-3.5 border border-[#E6E0D6] space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <label
+                    htmlFor="engraving-input"
+                    className="inline-flex items-center gap-1.5 font-bold text-[#1A1816]"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-[#C5A059]" />
+                    <span>Bespoke 3D Gold Engraving (Gratis — Opsional)</span>
+                  </label>
+                  <span className="tabular-nums text-[10px] text-[#6E675F]">
+                    {engravingText.length} / 12 karakter
+                  </span>
+                </div>
+                <input
+                  id="engraving-input"
+                  type="text"
+                  maxLength={12}
+                  value={engravingText}
+                  onChange={(e) => setEngravingText(e.target.value.toUpperCase())}
+                  placeholder="Ketik inisial/nama (mis. C. WIJAYA) — langsung terukir di botol 3D!"
+                  className="w-full rounded-xl bg-white px-3.5 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#1A1816] border border-[#E6E0D6] focus:border-[#C5A059] focus:outline-none"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 pt-1">
                 <div className="inline-flex items-center gap-3 rounded-full bg-[#FAF8F5] px-3.5 py-2 border border-[#E6E0D6]">
                   <button
                     type="button"
@@ -221,7 +283,7 @@ export function ProductDetailClient({
                   >
                     <Minus className="h-3.5 w-3.5" />
                   </button>
-                  <span className="w-6 text-center text-xs font-bold">{qty}</span>
+                  <span className="w-6 text-center text-xs font-bold tabular-nums">{qty}</span>
                   <button
                     type="button"
                     onClick={() =>
@@ -237,7 +299,14 @@ export function ProductDetailClient({
                 <button
                   type="button"
                   disabled={activeVariant.stock <= 0}
-                  onClick={() => addToCartGuarded(activeVariant.id, qty, callbackPath)}
+                  onClick={() =>
+                    addToCartGuarded(
+                      activeVariant.id,
+                      qty,
+                      callbackPath,
+                      engravingText.trim() || null
+                    )
+                  }
                   className="flex-1 inline-flex items-center justify-center gap-2 rounded-full bg-[#1A1816] px-6 py-3 text-xs font-bold uppercase tracking-[0.14em] text-[#FAF8F5] transition hover:bg-[#2C2824] disabled:opacity-40"
                 >
                   <BrandIcon name="storefront/luxury-bag" size={16} className="invert" />
@@ -247,7 +316,14 @@ export function ProductDetailClient({
                 <button
                   type="button"
                   disabled={activeVariant.stock <= 0}
-                  onClick={() => buyNowGuarded(activeVariant.id, qty, callbackPath)}
+                  onClick={() =>
+                    buyNowGuarded(
+                      activeVariant.id,
+                      qty,
+                      callbackPath,
+                      engravingText.trim() || null
+                    )
+                  }
                   className="rounded-full bg-[#C5A059] px-5 py-3 text-xs font-bold uppercase tracking-[0.14em] text-[#1A1816] transition hover:bg-[#D5B26E] disabled:opacity-40"
                 >
                   Beli Sekarang
@@ -307,10 +383,8 @@ export function ProductDetailClient({
               ))}
             </div>
 
-            {/* TAB 1: FULL CLINICAL INGREDIENTS & COMPLETE INCI LIST */}
             {activeTab === 'ingredients' && (
               <div className="mt-5 space-y-5 text-xs">
-                {/* Formulation Telemetry Strip */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   <div className="rounded-2xl bg-[#FAF8F5] p-3 border border-[#E6E0D6]">
                     <p className="text-[10px] uppercase tracking-wider text-[#6E675F]">Tekstur</p>
@@ -320,27 +394,22 @@ export function ProductDetailClient({
                   </div>
                   <div className="rounded-2xl bg-[#FAF8F5] p-3 border border-[#E6E0D6]">
                     <p className="text-[10px] uppercase tracking-wider text-[#6E675F]">Level pH</p>
-                    <p className="mt-0.5 font-bold text-[#1A1816]">{dossier.phRange}</p>
+                    <p className="mt-0.5 font-bold text-[#1A1816] tabular-nums">{dossier.phRange}</p>
                   </div>
                   <div className="rounded-2xl bg-[#FAF8F5] p-3 border border-[#E6E0D6]">
-                    <p className="text-[10px] uppercase tracking-wider text-[#6E675F]">
-                      Comedogenic
-                    </p>
-                    <p className="mt-0.5 font-bold text-[#1A1816]">
+                    <p className="text-[10px] uppercase tracking-wider text-[#6E675F]">Comedogenic</p>
+                    <p className="mt-0.5 font-bold text-[#1A1816] tabular-nums">
                       Level {dossier.comedogenicRating} / 4
                     </p>
                   </div>
                   <div className="rounded-2xl bg-[#FAF8F5] p-3 border border-[#E6E0D6]">
-                    <p className="text-[10px] uppercase tracking-wider text-[#6E675F]">
-                      Fragrance
-                    </p>
+                    <p className="text-[10px] uppercase tracking-wider text-[#6E675F]">Fragrance</p>
                     <p className="mt-0.5 font-bold text-[#1A1816] line-clamp-1">
                       {dossier.fragranceStatus}
                     </p>
                   </div>
                 </div>
 
-                {/* Pregnancy & Safety Notice */}
                 <div
                   className={`flex items-start gap-2.5 rounded-2xl p-3.5 border ${
                     dossier.pregnancySafe
@@ -363,7 +432,6 @@ export function ProductDetailClient({
                   </div>
                 </div>
 
-                {/* 4 Key Bio-Active Complexes */}
                 <div className="space-y-2.5">
                   <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#C5A059]">
                     Bahan Aktif Bio-Seluler Utama
@@ -385,7 +453,6 @@ export function ProductDetailClient({
                   ))}
                 </div>
 
-                {/* Suitable Skin Types & Formulated Without */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="rounded-2xl bg-[#FAF8F5] p-3.5 border border-[#E6E0D6]">
                     <p className="font-bold text-[#1A1816] mb-1.5">Cocok Untuk Jenis Kulit:</p>
@@ -415,7 +482,6 @@ export function ProductDetailClient({
                   </div>
                 </div>
 
-                {/* Complete Scientific INCI List */}
                 <div className="rounded-2xl bg-[#FAF8F5] p-4 border border-[#E6E0D6]">
                   <div className="flex items-center justify-between gap-2 mb-2.5">
                     <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#1A1816]">
@@ -453,7 +519,6 @@ export function ProductDetailClient({
               </div>
             )}
 
-            {/* TAB 2: EDITORIAL DESCRIPTION & APPLICATION RITUAL */}
             {activeTab === 'editorial' && (
               <div className="mt-4 space-y-4 text-xs sm:text-sm leading-relaxed text-[#6E675F]">
                 <p>{product.description}</p>
@@ -468,7 +533,6 @@ export function ProductDetailClient({
               </div>
             )}
 
-            {/* TAB 3: VERIFIED PURCHASE REVIEWS */}
             {activeTab === 'reviews' && (
               <div className="mt-4 space-y-3">
                 {!product.reviews || product.reviews.length === 0 ? (
@@ -479,10 +543,10 @@ export function ProductDetailClient({
                   product.reviews.map((rev) => (
                     <div
                       key={rev.id}
-                      className="rounded-2xl bg-[#FAF8F5] p-4 border border-[#E6E0D6] text-xs"
+                      className="rounded-2xl bg-[#FAF8F5] p-4 border border-[#E6E0D6] text-xs space-y-2"
                     >
                       <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="font-bold text-[#1A1816]">{rev.userName}</span>
                           {rev.isVerifiedPurchase && (
                             <span className="inline-flex items-center gap-1 rounded-full bg-[#ECF4EF] px-2 py-0.5 text-[10px] font-bold text-[#265C3E]">
@@ -490,12 +554,25 @@ export function ProductDetailClient({
                               Verified Purchase
                             </span>
                           )}
+                          {rev.isFeatured && (
+                            <span className="rounded-full bg-[#F7F1E3] px-2 py-0.5 text-[10px] font-bold text-[#C5A059]">
+                              ★ Pilihan Editorial
+                            </span>
+                          )}
                         </div>
                         <span className="inline-flex items-center gap-0.5 font-bold text-[#C5A059]">
                           {'★'.repeat(rev.rating)}
                         </span>
                       </div>
-                      <p className="mt-2 leading-relaxed text-[#6E675F]">{rev.comment}</p>
+                      <p className="leading-relaxed text-[#6E675F]">{rev.comment}</p>
+                      {rev.conciergeReply && (
+                        <div className="rounded-xl bg-white p-3 border-l-2 border-[#C5A059] text-[11px]">
+                          <p className="font-bold text-[#1A1816]">
+                            L&apos;ÉCLAT Beauty Concierge SCBD
+                          </p>
+                          <p className="mt-0.5 text-[#6E675F]">{rev.conciergeReply}</p>
+                        </div>
+                      )}
                     </div>
                   ))
                 )}
@@ -505,7 +582,6 @@ export function ProductDetailClient({
         </div>
       </div>
 
-      {/* Complete Your Ritual Recommendations */}
       {related.length > 0 && (
         <section className="mt-16 pt-10 border-t border-[#E6E0D6]">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#C5A059]">

@@ -1,28 +1,44 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { queryCatalogProducts } from '@/lib/db-service';
+import { findBatchFreshnessByCode, listInventoryBatches } from '@/lib/v4-db-ops';
 
 export async function GET(req: NextRequest) {
   const code = (req.nextUrl.searchParams.get('code') ?? '').trim().toUpperCase();
-  const catalog = await queryCatalogProducts({ pageSize: 200 });
+  const [catalog, allBatches] = await Promise.all([
+    queryCatalogProducts({ pageSize: 200 }),
+    listInventoryBatches(),
+  ]);
 
-  const sampleSkus = catalog.products
-    .slice(0, 5)
-    .map((p) => p.variants[0]?.sku)
-    .filter((x): x is string => Boolean(x));
+  const sampleSkus = [
+    ...allBatches.slice(0, 3).map((b) => b.batchCode),
+    ...catalog.products
+      .slice(0, 3)
+      .map((p) => p.variants[0]?.sku)
+      .filter((x): x is string => Boolean(x)),
+  ].slice(0, 5);
 
   if (!code) {
     return NextResponse.json({ sampleSkus });
   }
 
-  // Dynamic match against live database SKUs, BPOM numbers, or Brand SKU prefix
+  // 1. Check live InventoryBatch ledger first for exact freshness dates
+  const matchedBatch = await findBatchFreshnessByCode(code);
+
+  // 2. Match against live database SKUs, BPOM numbers, or matchedBatch SKU
   let matchedProduct = catalog.products.find(
     (p) =>
       p.bpomNumber.toUpperCase() === code ||
-      p.variants.some((v) => v.sku.toUpperCase() === code)
+      p.variants.some(
+        (v) =>
+          v.sku.toUpperCase() === code ||
+          (matchedBatch && v.id === matchedBatch.variantId)
+      )
   );
 
   let matchedVariant = matchedProduct?.variants.find(
-    (v) => v.sku.toUpperCase() === code
+    (v) =>
+      v.sku.toUpperCase() === code ||
+      (matchedBatch && v.id === matchedBatch.variantId)
   );
 
   if (!matchedProduct && code.length >= 2) {
@@ -43,10 +59,35 @@ export async function GET(req: NextRequest) {
     });
   }
 
+  const fmtDate = (iso: string) =>
+    new Date(iso).toLocaleDateString('id-ID', {
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+    });
+
+  const freshnessStatus = matchedBatch
+    ? matchedBatch.daysToExpiry <= 0
+      ? 'EXPIRED'
+      : matchedBatch.daysToExpiry <= 90
+        ? 'EXPIRING_SOON'
+        : 'FRESH'
+    : 'FRESH';
+
   return NextResponse.json({
     isValid: true,
     code,
     sampleSkus,
+    batchFreshness: matchedBatch
+      ? {
+          batchCode: matchedBatch.batchCode,
+          manufacturedAt: fmtDate(matchedBatch.manufacturedAt),
+          expiresAt: fmtDate(matchedBatch.expiresAt),
+          daysToExpiry: matchedBatch.daysToExpiry,
+          vaultLocation: matchedBatch.vaultLocation,
+          status: freshnessStatus,
+        }
+      : null,
     product: {
       name: matchedProduct.name,
       slug: matchedProduct.slug,
@@ -58,8 +99,10 @@ export async function GET(req: NextRequest) {
       sku: matchedVariant?.sku ?? matchedProduct.variants[0]?.sku ?? code,
       sizeLabel: matchedVariant?.sizeLabel ?? matchedProduct.variants[0]?.sizeLabel ?? '-',
       stock: matchedVariant?.stock ?? matchedProduct.totalStock,
-      productionDate: 'Juni 2026',
-      expiryDate: 'Juni 2029 (36M Unopened • 12M PAO)',
+      productionDate: matchedBatch ? fmtDate(matchedBatch.manufacturedAt) : 'Juni 2026',
+      expiryDate: matchedBatch
+        ? `${fmtDate(matchedBatch.expiresAt)} (${matchedBatch.daysToExpiry} hari tersisa)`
+        : 'Juni 2029 (36M Unopened • 12M PAO)',
     },
   });
 }
