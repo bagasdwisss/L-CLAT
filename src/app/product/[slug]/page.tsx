@@ -1,14 +1,10 @@
 import React from 'react';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
-import { PRODUCTS } from '@/data/catalog';
-import { ProductDetailView } from '@/components/product/ProductDetailView';
+import { getProductBySlug, getRelatedProducts } from '@/lib/db-service';
+import { ProductDetailClient } from '@/components/storefront/ProductDetailClient';
 
-export function generateStaticParams() {
-  return PRODUCTS.map((product) => ({
-    slug: product.slug,
-  }));
-}
+export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({
   params,
@@ -16,13 +12,13 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const product = PRODUCTS.find((p) => p.slug === slug);
+  const product = await getProductBySlug(slug);
   if (!product) {
-    return { title: "Creation Not Found — L'ÉCLAT" };
+    return { title: "Produk Tidak Ditemukan — L'ÉCLAT" };
   }
   return {
-    title: `${product.brandName} ${product.name} — 3D Showcase & Risk Matrix | L'ÉCLAT`,
-    description: product.poeticDescription.en,
+    title: `${product.brandName} ${product.name} | L'ÉCLAT Atelier`,
+    description: product.description,
   };
 }
 
@@ -32,11 +28,11 @@ export default async function ProductDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const product = PRODUCTS.find((p) => p.slug === slug);
-
+  const product = await getProductBySlug(slug);
   if (!product) {
     notFound();
   }
 
-  return <ProductDetailView product={product} />;
+  const related = await getRelatedProducts(product.id, product.brandSlug, product.category);
+  return <ProductDetailClient product={product} related={related} />;
 }

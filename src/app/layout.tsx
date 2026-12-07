@@ -1,17 +1,16 @@
 import type { Metadata } from 'next';
 import './globals.css';
-import { StoreProvider } from '@/context/StoreContext';
+import { EcommerceProvider } from '@/context/EcommerceProvider';
 import { Navbar } from '@/components/layout/Navbar';
 import { Footer } from '@/components/layout/Footer';
-import { CartDrawer } from '@/components/modals/CartDrawer';
-import { BeautyConciergeDrawer } from '@/components/modals/BeautyConciergeDrawer';
-import { SkinProgressModal } from '@/components/modals/SkinProgressModal';
-import { BatchVerifierModal } from '@/components/modals/BatchVerifierModal';
 
 export const metadata: Metadata = {
-  title: "L'ÉCLAT — Luxury Skincare E-Commerce & AI Face Contour Analyzer",
+  title: "L'ÉCLAT — Haute Skincare E-Commerce Atelier | SCBD Jakarta",
   description:
-    'Organic Minimalist Luxury Skincare E-Commerce featuring real-time 468-point MediaPipe Face Contour Analysis, interactive 3D procedural vessels, and transparent Clinical Benefit & Risk matrices.',
+    'Platform e-commerce ultra-luxury skincare dengan 72+ koleksi resmi BPOM dari 11 rumah mode dunia, pengiriman White-Glove dari District 8 SCBD Jakarta Selatan, dan pelacakan peta kurir real-time.',
+  icons: {
+    icon: '/brand/logos/favicon.svg',
+  },
 };
 
 export default function RootLayout({
@@ -29,17 +28,18 @@ export default function RootLayout({
           href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
           rel="stylesheet"
         />
+        <link
+          rel="stylesheet"
+          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          crossOrigin=""
+        />
       </head>
-      <body className="flex min-h-dvh flex-col bg-[#F5F4F2] text-[#141414] antialiased">
-        <StoreProvider>
+      <body className="flex min-h-dvh flex-col bg-[#FAF8F5] text-[#1A1816] antialiased">
+        <EcommerceProvider>
           <Navbar />
           <main className="flex-1">{children}</main>
           <Footer />
-          <CartDrawer />
-          <BeautyConciergeDrawer />
-          <SkinProgressModal />
-          <BatchVerifierModal />
-        </StoreProvider>
+        </EcommerceProvider>
       </body>
     </html>
   );

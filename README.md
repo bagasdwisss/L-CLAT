@@ -1,31 +1,26 @@
-# L'ÉCLAT — Luxury Skincare E-Commerce & AI Face Contour Analyzer
+# L'ÉCLAT — Full-Stack Luxury Skincare E-Commerce Platform (v3.0)
 
-Platform e-commerce *luxury skincare* bergaya **Organic Minimalist Luxury ("Quiet Luxury")** yang memadukan pemindaian kontur wajah **AI MediaPipe 468-titik** secara *client-side* (100% privasi *zero-retention*), showcase botol **3D interaktif Three.js / React Three Fiber**, serta transparansi penuh **Matriks Efek Baik & Efek Buruk**.
+Platform e-commerce *ultra-luxury skincare* *production-grade* berbasis **Next.js 15 (App Router)**, **Neon.tech Serverless PostgreSQL + Prisma ORM**, **Auth.js v5 (2-Role RBAC)**, **Leaflet.js Live Truck Delivery Map**, dan **Recharts Admin Analytics**.
 
-## Fitur Utama
+## Fitur Unggulan
 
-1. **AI Face Contour & Skin Analyzer (`/scanner`)**
-   - Pemetaan 468+ titik *landmark* wajah berwarna *Champagne Gold* (`#C59B43`) menggunakan **MediaPipe Face Landmarker** di memori perangkat + mode **Simulasi Studio 468-Titik** interaktif jika kamera tidak tersedia.
-   - Analisis metrik simetri garis rahang, elastisitas pipi, hidrasi, kesehatan *skin barrier*, sensitivitas/kemerahan, dan minyak *T-zone*.
-2. **Luxury Catalog & Discovery (`/`)**
-   - Tab navigasi bergaris bawah emas: `Semua Produk`, `Rekomendasi AI`, dan `Rutinitas AM/PM`.
-   - Kategori kontur visual melingkar (`Lifting`, `Barrier`, `Brightening`, `Anti-Aging`, `Calming`) dan filter *pill* 7 rumah kecantikan mewah (`La Mer`, `La Prairie`, `Clé de Peau Beauté`, `Dior Prestige`, `Chanel Sublimage`, `Sulwhasoo`, `SK-II`).
-   - Tata letak *Staggered Masonry Grid* 2 kolom di *mobile* dan 4 kolom di *desktop*.
-3. **3D Product Detail & Risk/Benefit Matrix (`/product/[slug]`)**
-   - Kanvas 3D prosedural interaktif $360^\circ$ (`Mode 3D 360°`, `Tekstur Krim/Serum`, dan diagram vektor `Cara Pijat Kontur`).
-   - Tab transparansi klinis: **Efek Baik (Clinical Benefits)**, **Efek Buruk & Peringatan** (risiko *comedogenic*, sorotan *fragrance* otomatis saat kulit terdeteksi sensitif, potensi *purging/fermentasi*, dan keamanan ibu hamil), serta **Bahan & Konflik**.
-4. **Value-Added Luxury Suite**
-   - **Ingredient Conflict Checker**: Peringatan otomatis di keranjang belanja apabila terdapat bahan aktif yang bentrok (misal *Pure Retinol* × *AHA*).
-   - **Personalized AM/PM Routine Builder**: Urutan pemakaian pagi & malam bebas konflik lengkap dengan takaran dan teknik pijat kontur.
-   - **Skin Progress Tracker**: Perbandingan linimasa 30-hari yang tersimpan lokal di perangkat.
-   - **AI Luxury Beauty Concierge** (`/api/concierge`) & **Batch Code Authenticity Verifier**.
-   - Pengalaman dwibahasa penuh (**Indonesia `ID` & English `EN`**).
+- **Identitas Visual Resmi (`public/brand/`):** Menggunakan seluruh aset dari *L'ÉCLAT Adapted E-Commerce SVG Brand & UI Pack* (`logos`, `storefront`, `tracking`, `admin`, dan `favicon`).
+- **72+ Produk Mewah / 148+ SKU Dinamis:** Mencakup 11 rumah kecantikan legendaris (*La Mer, La Prairie, Clé de Peau Beauté, Dior Prestige, Chanel Sublimage, Sulwhasoo, SK-II, Sisley Paris, Guerlain Orchidée Impériale, Augustinus Bader, Valmont & Helena Rubinstein*) lengkap dengan nomor registrasi **BPOM NA** dan varian multi-ukuran.
+- **Unified Login & RBAC 2 Role (`middleware.ts`):**
+  - **Role `ADMIN` (`@leclat.co.id`):** `director@leclat.co.id` / `AdminLeclat2026!` → diarahkan otomatis ke `/admin/dashboard`.
+  - **Role `BUYER`:** `buyer@example.com` / `BuyerLeclat2026!` → dilengkapi *Mandatory Login Gate* sebelum menambahkan ke keranjang/wishlist.
+- **Checkout & Simulasi Pembayaran Atomik:** Validasi kode promo (`LECLAT10`, `WELCOME500K`, `SCBDVIP`), pemilihan 2 sampel gratis, kotak kado sutra emas, asuransi wajib $0.2\%$, dan transaksi pemotongan stok atomik.
+- **Live Delivery Tracking Map (`/orders/[orderNumber]/track`):** Peta interaktif CartoDB Positron dengan garis *Champagne Gold* (`#C5A059`) dan animasi truk bergerak dari **L'ÉCLAT Atelier HQ, District 8 SCBD, Jakarta Selatan (`-6.2279, 106.8065`)** menuju alamat pembeli.
+- **Admin Dashboard (`/admin/*`):** Analitik KPI & grafik Recharts, *Low Stock Alert* ($\le 5$), CRUD Produk/Varian + Upload Gambar (Vercel Blob), kontrol posisi kurir *real-time*, dan CRUD Voucher.
 
-## Menjalankan Proyek
+## Menghubungkan Database Neon.tech & Deploy ke Vercel
 
-```bash
-npm install
-npm run dev
-```
-
-Siap di-deploy langsung ke **Vercel** (`npm run build`).
+1. Salin `.env.example` menjadi `.env` dan tempelkan *connection string* PostgreSQL dari **Neon.tech** pada `DATABASE_URL` serta `AUTH_SECRET`.
+2. Jalankan migrasi skema dan *seeder* 72 produk:
+   ```bash
+   npm install
+   npx prisma db push
+   npm run db:seed
+   npm run dev
+   ```
+3. Pada **Vercel**, tambahkan integrasi **Neon Postgres** dari Vercel Marketplace (atau masukkan `DATABASE_URL` dan `AUTH_SECRET` di *Environment Variables*); sistem juga dilengkapi *auto-bootstrapper* idempoten apabila database Neon baru pertama kali terhubung.

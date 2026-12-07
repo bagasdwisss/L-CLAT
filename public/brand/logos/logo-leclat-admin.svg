@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 56" fill="none">
+  <g transform="translate(24, 28) scale(0.5)">
+    <path d="M 0 -36 C -21 -36 -32 -18 -32 2 C -32 23 -18 38 0 38 C 17 38 30 25 32 6" stroke="#C5A059" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M 24 -26 C 25 -10 28 -7 42 -6 C 28 -5 25 -2 24 14 C 23 -2 20 -5 6 -6 C 20 -7 23 -10 24 -26 Z" fill="#C5A059"/>
+  </g>
+  <text x="56" y="34" font-family="'Cormorant Garamond', 'Playfair Display', Georgia, serif" font-size="24" font-weight="500" letter-spacing="5" fill="#FAF8F5">L’ÉCLAT</text>
+  <rect x="196" y="16" width="72" height="22" rx="4" stroke="#C5A059" stroke-width="1" fill="#C5A059" fill-opacity="0.14"/>
+  <text x="232" y="31" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="10" font-weight="600" letter-spacing="2" fill="#C5A059">ADMIN</text>
+</svg>
